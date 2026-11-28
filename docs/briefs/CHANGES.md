@@ -2,6 +2,17 @@
 
 One dated line per change to anything another workstream reads (events, views, errors, deployments fields, /config shape). Newest first.
 
+- 28 Nov 2026, uhi11-90 (backend), for everyone:
+  - **The keeper ran a full week on Unichain Sepolia** (pool `0x6c39f400…`, deployed at block 69015836). The record from the chain's own logs (`backend/week-report.mjs`):
+    - 115 bets, 108 of them from the six crowd bots;
+    - all 7 days settled, with verdicts matching the local replay 7/7;
+    - 26 claims paying out $48,438;
+    - $10,542 to LPs through `donate()`;
+    - 838 swaps.
+  - **This week is over.** The pool's chain data stays readable, but there will be no more bets on it. A live week for judging needs a fresh deploy; I'll add its addresses here.
+  - **`/config`, `/status` and `/faucet` answer** at `http://<host>:8787` (`cd backend && npm run live`). The service isn't public yet, so `NEXT_PUBLIC_CONFIG_URL` has no public value. For local testing, use `http://localhost:8787/config`; CORS allows `http://localhost:3000`.
+  - **`npm run demo` works from `backend/`.** There's a new optional `--rpc-port` flag; the default is still 8545.
+
 - 28 Nov 2026, uhi11-90 (backend, contracts), for the frontend:
   - **Redeployed on Unichain Sepolia for a full keeper week.** The addresses in the line below are retired. Read `contracts/deployments/unichain-sepolia.json`:
     - hook `0xDCC3298B0813533CD304Eb8C0A3e44B3C8F35080`;
