@@ -31,7 +31,7 @@ Owner: session uhi11-90. Folder: `backend/` (move `demo/` there with `git mv`, a
 3. **Keep the local demo** (`npm run demo` and `npm run week`) working exactly as today; the frontend session uses it while the testnet is not up.
 4. **A `backend/README.md`**: how to run locally, how to run against Unichain Sepolia, which env vars.
 
-## Don't change without telling uhi11-52
+## Don't change without a line in docs/briefs/CHANGES.md
 
 - The JSON shape of `/chain/config` (and of `/config`).
 - The bettor names (team, kai.eth, mira, degenjoe, lena.base, tomo, nadia.eth, you).
@@ -41,4 +41,4 @@ Owner: session uhi11-90. Folder: `backend/` (move `demo/` there with `git mv`, a
 
 - The keeper runs a full week on Unichain Sepolia with settled days and visible crowd bets, and `/config`, `/status`, `/faucet` answer.
 - `npm run demo` still works locally.
-- A message to uhi11-52 with the service URL (or how to start it), and anything the page must change.
+- A line in `docs/briefs/CHANGES.md` with the service URL (or how to start it), and anything the page must change.

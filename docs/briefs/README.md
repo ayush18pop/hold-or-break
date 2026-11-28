@@ -12,7 +12,7 @@ Shared files (`PRD.md`, `docs/`) change only by small, separate commits, with th
 
 - `contracts/deployments/<network>.json`: every address, the pool id, the day length and the start time. The frontend and the backend read only this file for addresses.
 - `contracts/abi/*.json`: plain ABI arrays exported from `forge build` (out/ is gitignored, so these are committed).
-- If an interface changes (a function, an event, a deployment field), message the other session before you push. Message uhi11-52 for anything the page reads.
+- If an interface changes (a function, an event, a deployment field), add a dated line to `docs/briefs/CHANGES.md` in the same push. The sessions run on different accounts and cannot message each other, so this file is the channel. Read it after every pull.
 
 ## Rules for everyone
 
