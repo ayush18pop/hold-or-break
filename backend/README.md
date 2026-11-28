@@ -1,0 +1,57 @@
+# Hold or Break: backend
+
+Two jobs: the **local demo** (anvil, with a time warp) and the **live keeper and service** on Unichain Sepolia (real time). Both replay one of three real launch weeks (`pump`, `close` or `calm`, from `design/launch-paths.json`) through the real contracts.
+
+```sh
+npm install
+```
+
+## Local demo (no keys, no network)
+
+```sh
+npm run demo     # node serve.mjs pump --at 30: anvil, deploy, the page at http://127.0.0.1:5173, paced by its play/pause/speed
+npm run week     # node replay.mjs pump: one whole week as fast as it goes, then checks the money adds up (expects a deployed anvil)
+```
+
+- **`serve.mjs`** starts anvil on :8545, deploys `contracts/script/DeployDemo.s.sol` and serves `GET /chain/config`, `GET /chain/status`, `POST /chain/drive` and `POST /rpc`.
+- **`driver.mjs`** is the replay engine: it warps the clock, settles each day, moves the price, tops up fees and places crowd bets.
+- **`replay.mjs`** runs `npm run week`. Point it at another anvil with `RPC_URL`.
+
+## Live on Unichain Sepolia
+
+```sh
+cp .env.example .env    # KEEPER_KEY (the contracts' deployer), BOT_KEYS (6, comma-separated), FAUCET_KEY; never commit .env
+npm run live            # node service.mjs [pump|close|calm]: the keeper plus the HTTP service on :8787
+npm run keeper          # node keeper.mjs [path]: the keeper alone, without HTTP
+```
+
+It reads addresses only from `contracts/deployments/unichain-sepolia.json` and ABIs from `contracts/abi/`.
+
+**The keeper** (`keeper.mjs`) follows the market's own clock in real time. With the deploy's `dayLength` of 600 s, a market hour is 25 s and a quarter-hour is 6.25 s. The keeper:
+- settles each day as soon as it ends. That also opens the next day and pays LPs through `donate()`.
+- holds the price at the real path's midpoint for each quarter-hour, the same rule as `driver.mjs`.
+- tops up fees each hour with a round trip, so fee yield follows the path.
+- places crowd bets from the six named bots (kai.eth, mira, degenjoe, lena.base, tomo, nadia.eth) until 18:00. The bots read the day like the page does.
+- funds the bots on start, with gas, $50k test USDC and the market approval, giving only what is missing.
+- claims for everyone when the week is over.
+
+It handles a real chain:
+- one nonce queue per wallet;
+- gas from the chain's estimates, reused per call because the public RPC takes about 1 s a call;
+- retries with the nonce re-read from the chain;
+- a restart picks the week up from chain state: the day, the settled rounds and the day's fee snapshot. If it falls behind, it jumps to the current quarter-hour.
+
+Run only one keeper per deploy.
+
+**The service** (`service.mjs`):
+
+| Endpoint | What it does |
+|---|---|
+| `GET /config` | Everything the page needs: `dep` (the deployments JSON), `poolId`, `start`, `hour`, `tick0`, `sign`, `sqrt0`, `usdcIs0`, `stateSlot`, `team`, `names` (address → bettor name), `path`, `which`, `ticker`, plus `rpc` (this service's `/rpc`), `chainId` 1301, `network`, `publicRpc`, `explorer` and `faucet` (this service's `/faucet`). It is `/chain/config` without `you` and `myPosSlot`. |
+| `GET /status` | The keeper: `day`, `hour`, `step`, `settled[]`, `lastSettle`, `lastTx`, `bets`, `paused`, `errors`, `lastError`, `keeperEth`, `done`, `healthy`. |
+| `POST /faucet {address}` | Sends $1,000 test USDC, 100k PANGEA, and 0.001 ETH if the address has under 0.0005. Each address can claim once per 12 h, and each IP 5 times a day (`TRUST_PROXY=1` behind a proxy). The faucet signs from its own wallet, which the keeper tops up. |
+| `POST /rpc` | A read-only JSON-RPC proxy to `RPC_URL`, open to any origin. Writes go through the visitor's wallet. |
+
+CORS for `/config`, `/status` and `/faucet` is limited to `ALLOWED_ORIGINS`. Set `PUBLIC_URL` to the address the web app uses to reach the service, so `/config` hands out the right `rpc` and `faucet` URLs.
+
+**A fresh week** needs a fresh deploy, because the hook's clock starts when the pool is created. Redeploy with `contracts/script/deploy-unichain.sh --broadcast`, verify, export the ABIs, then restart `npm run live`.

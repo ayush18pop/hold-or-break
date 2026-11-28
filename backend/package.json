@@ -1,10 +1,12 @@
 {
-  "name": "hold-or-break-demo",
+  "name": "hold-or-break-backend",
   "private": true,
   "type": "module",
   "scripts": {
     "demo": "node serve.mjs pump --at 30",
-    "week": "node replay.mjs pump"
+    "week": "node replay.mjs pump",
+    "keeper": "node keeper.mjs",
+    "live": "node service.mjs"
   },
   "dependencies": {
     "viem": "^2.21.54"
