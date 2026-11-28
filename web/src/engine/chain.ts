@@ -1,0 +1,206 @@
+/* Chain mode: every number comes from the real contracts.
+   Price: the PoolManager's Swap logs. Band and open: hook.getDay. The live average after 18:00: the hook's own clock.
+   Pots and the feed: the market's Bet logs. Results: Settled logs.
+   Writes go one of two ways:
+   - the local demo (demo/serve.mjs) keeps "you" unlocked on anvil, so there is no wallet prompt;
+   - on a public chain the connected wallet signs (window.ethereum). */
+import { keccak256, encodePacked, toHex } from 'viem';
+import { S, SC, CH, setChain, setPoolLiq, sc, marks, settleDay, toast, emit, fmt$, dayOf, day, state, DAY, BETS_CLOSE, H_END, TEAM_DAY, BREAK_CAP, type ChainView, type Pots } from './model';
+
+export type ChainConfig = {
+  which: string; ticker: string; poolId: string; start: number; hour: number; tick0: number; sign: number; names: Record<string, string>;
+  you: string; team: string; sqrt0: string; usdcIs0: boolean; stateSlot: string; myPosSlot?: string; path?: number[];
+  dep: { poolManager: string; hook: string; market: string; usdc: string; lpRouter: string; swapRouter: string; currency0: string; currency1: string; launch?: string };
+  /** where reads go; default the same-origin /rpc proxy */ rpc?: string;
+  /** network label and id for the wallet */ network?: string; chainId?: number;
+  /** true on the local demo: "you" is an unlocked anvil account */ unlocked?: boolean;
+  /** the demo server can pause and speed up the replay */ drivable?: boolean;
+};
+
+const SEL = { getDay: 'fce4b751', clocks: 'f0698435', spot: '48c85c39', isInside: '9b957bd5', balanceOf: '70a08231', claimable: 'af617a82', bet: 'b6fddc86', claim: '1c5c123f', modLiq: '5a6bcfda' };
+const TOPIC = {
+  bet: '0xed0eafbe837b397f4566885217b04db63a692e816ee0a3354c16396595f1002f',
+  settled: '0x12a1da9ddddc4d49b1d65ece6f4afd733627c133b08bd50575bf986a3ff4f09f',
+  swap: '0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f',
+};
+const REFUSED: Record<string, string> = {
+  '0x9e87fac8': 'Not placed: the price was outside the band when this block started.',
+  '0xf1bc8800': 'Not placed: bets closed at 18:00.',
+  '0x1392f877': "Not placed: Break is at today's cap.",
+  '0x8af09ad4': 'Not placed: the week is over.',
+};
+const w32 = (v: string | number | bigint) => (typeof v === 'string' ? v.replace(/^0x/, '').toLowerCase().padStart(64, '0') : BigInt.asUintN(256, BigInt(v)).toString(16).padStart(64, '0'));
+const enc = (sel: string, ...a: (string | number | bigint)[]) => '0x' + sel + a.map(w32).join('');
+const words = (h: string) => { h = (h || '0x').replace(/^0x/, ''); const o: bigint[] = []; for (let i = 0; i + 64 <= h.length; i += 64) o.push(BigInt('0x' + h.slice(i, i + 64))); return o; };
+const i256 = (x: bigint) => BigInt.asIntN(256, x);
+export const short = (a: string) => a.slice(0, 6) + '…' + a.slice(-4);
+
+type RpcRes = { result?: any; error?: { message: string; data?: any } };
+let rid = 0;
+function rpcAt(url: string) {
+  return async (calls: [string, unknown[]][]): Promise<RpcRes[]> => { // one batched JSON-RPC request
+    const body = calls.map(([method, params]) => ({ jsonrpc: '2.0', id: ++rid, method, params }));
+    const r = await (await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+    const by: Record<number, RpcRes> = {}; for (const x of r) by[x.id] = x; return body.map(b => by[b.id]);
+  };
+}
+/** The position slot in the PoolManager for a full-range position owned by the LP router with salt = your address. */
+export function positionSlot(stateSlot: string, lpRouter: string, you: string) {
+  return keccak256(encodePacked(['bytes32', 'bytes32'], [
+    keccak256(encodePacked(['address', 'int24', 'int24', 'bytes32'], [lpRouter as `0x${string}`, -887220, 887220, toHex(BigInt(you), { size: 32 })])),
+    toHex(BigInt(stateSlot) + 6n, { size: 32 }),
+  ]));
+}
+
+type Day = { opened: boolean; hasClose: boolean; hasEnd: boolean; openTick: number; hw: number; openSqrt: bigint; cumClose: bigint };
+type Bet = { t: number; day: number; side: 'hold' | 'break'; amt: number; who: string; mine: boolean; team: boolean };
+
+export async function chainStart(cfg: ChainConfig) {
+  const rpc = rpcAt(cfg.rpc || '/rpc');
+  const Q96 = 2 ** 96, dep = cfg.dep, pid = cfg.poolId, HR = cfg.hour, start = cfg.start, sgn = cfg.sign, sp0 = Number(BigInt(cfg.sqrt0)) / Q96;
+  const you = cfg.you.toLowerCase(), team = cfg.team.toLowerCase(), names = Object.fromEntries(Object.entries(cfg.names).map(([k, v]) => [k.toLowerCase(), v]));
+  const myPosSlot = cfg.myPosSlot || positionSlot(cfg.stateSlot, dep.lpRouter, cfg.you);
+  const call = (to: string, data: string, tag = 'latest'): [string, unknown[]] => ['eth_call', [{ to, data }, tag]];
+  const ratio = (sqrtX96: bigint | number) => (Number(sqrtX96) / Q96 / sp0) ** (2 * sgn); // launch price now ÷ at launch
+
+  const q: number[] = [], days: (Day | undefined)[] = [], bets: Bet[] = [], teamSeen: boolean[] = [];
+  let ts = start, seen = 0, spotR = 1, spotSqrt = sp0, spotTick = 0, clk: { tLast: number; cum: bigint } | null = null, poolL = 0n, pendingAmt: number | null = null, marksAt = -1;
+  const C: ChainView & { poll: () => Promise<void> } = {
+    t: 0, inside: true, days: days as any, settled: [], claimable: [], placing: false, err: '', errKey: '', lpBusy: false, playing: !cfg.drivable, live: false, fails: 0, block: 0,
+    label: cfg.network || 'local chain', you: cfg.you, txs: [], info: { hook: dep.hook, market: dep.market, pool: pid },
+    openR: d => ratio(days[d]!.openSqrt),
+    avgR: d => { const x = C.settled[d]!, o = days[d]!; return 1.0001 ** (sgn * (x.avgTick - o.openTick)); },
+    avg: (d, t) => { // undefined = not known from the chain; the page falls back to its own average of the chain's prices
+      if (C.settled[d] && days[d] && t >= (d + 1) * DAY - 1e-9) return C.avgR(d);
+      const o = days[d]; if (!o || !clk || d !== dayOf(C.t) || t < C.t - 1e-6 || !o.hasClose) return undefined;
+      const closeTs = start + (d * DAY + BETS_CLOSE) * HR, now = ts; if (now <= closeTs) return null;
+      const cum = clk.cum + BigInt(spotTick) * BigInt(now - clk.tLast), avgTick = Number(cum - o.cumClose) / (now - closeTs);
+      return 1.0001 ** (sgn * (avgTick - o.openTick));
+    },
+    price: t => { // the chain's 15-minute steps, drawn through their midpoints, up to now
+      if (t >= C.t) return spotR; if (t <= 0) return 1;
+      const u = t * 4 - 0.5, i = Math.floor(u), f = u - i, kNow = Math.floor(C.t * 4);
+      const at = (k: number): number => (k < 0 ? 1 : k >= kNow ? spotR : q[k] ?? at(k - 1));
+      const a = at(i), b = i + 1 >= kNow ? spotR : at(i + 1);
+      if (i + 1 >= kNow) { const ta = (i + 0.5) / 4; return a + (spotR - a) * Math.min(1, (t - ta) / Math.max(1e-6, C.t - ta)); }
+      return a * (1 - f) + b * f;
+    },
+    pots: (d, t): Pots => {
+      let H = 0, B = 0; const n = new Set<string>();
+      for (const b of bets) { if (b.day !== d || b.t > t) continue; if (b.side === 'hold') H += b.amt; else B += b.amt; if (!b.team) n.add(b.who); }
+      if (!teamSeen[d] && d < 7) H += TEAM_DAY; // the sponsor's Hold goes in with the day's first bet
+      return { H, B, n: n.size };
+    },
+    bet: async () => {
+      if (C.placing || S.amt <= 0 || S.amt > S.bal || state(S.t) !== 'open') return; const d = dayOf(S.t), o = day(d, S.t); if (S.side === 'break' && S.amt > BREAK_CAP - o.P.B) return;
+      const side = S.side, amt = S.amt; C.placing = true; C.errKey = ''; emit();
+      const err = await tx(dep.market, enc(SEL.bet, pid, side === 'break' ? 1 : 0, BigInt(Math.round(amt * 1e6))), `Bet ${fmt$(amt)} on ${side === 'hold' ? 'Hold' : 'Break'}`);
+      if (!err) { await C.poll(); await C.poll(); } // a read already in flight may predate the bet; the second one has its Bet log
+      C.placing = false;
+      if (err) { C.err = err; C.errKey = side + '|' + amt; emit(); return; }
+      S.justBet = performance.now(); emit(); setTimeout(emit, 1450); if (S.sheet) setTimeout(() => { S.sheet = false; emit(); }, 700);
+    },
+    addLP: async () => {
+      if (C.lpBusy || S.lpAmt <= 0 || S.lpAmt > 2 * S.bal) return; C.lpBusy = true; emit();
+      // full range; the position is worth 2L/sqrtP in USDC when USDC is token0, else 2L*sqrtP
+      const amt = S.lpAmt, raw = amt * 1e6, L = BigInt(Math.floor(cfg.usdcIs0 ? (raw * spotSqrt) / 2 : raw / (2 * spotSqrt)));
+      // the test router owns every position, so "you" use your address as the salt: your own position
+      const data = enc(SEL.modLiq, dep.currency0, dep.currency1, 3000, 60, dep.hook, -887220, 887220, L, cfg.you, 0x140, 0);
+      const err = await tx(dep.lpRouter, data, `Add ${fmt$(amt)} liquidity`);
+      C.lpBusy = false;
+      if (err) { toast(err.replace('Not placed', 'Not added'), 'var(--text)'); return; }
+      pendingAmt = amt; await C.poll(); await C.poll();
+      toast(`Added <b>${fmt$(amt)}</b>. It earns from bets at midnight.`, 'var(--text)'); if (S.sheet) setTimeout(() => { S.sheet = false; emit(); }, 500);
+    },
+    drive: async o => {
+      if (!cfg.drivable) return;
+      const st = await (await fetch('/chain/drive', { method: 'POST', body: JSON.stringify(o) })).json(); C.playing = st.playing; S.speed = st.speed; emit();
+    },
+    poll: async () => {},
+  };
+
+  async function send(to: string, data: string): Promise<{ hash?: string; error?: string }> {
+    if (cfg.unlocked) {
+      const [r] = await rpc([['eth_sendTransaction', [{ from: cfg.you, to, data, gas: '0x4c4b40' }]]]);
+      return r.error ? { error: r.error.message } : { hash: r.result };
+    }
+    const eth = (globalThis as any).ethereum; if (!eth) return { error: 'No wallet found.' };
+    try { return { hash: await eth.request({ method: 'eth_sendTransaction', params: [{ from: cfg.you, to, data }] }) }; }
+    catch (e: any) { return { error: e?.code === 4001 ? 'You cancelled it in your wallet.' : e?.message || 'The wallet refused it.' }; }
+  }
+  async function tx(to: string, data: string, what: string) { // simulate first, so a refusal comes back as a plain reason
+    const [sim] = await rpc([['eth_call', [{ from: cfg.you, to, data }, 'latest']]]);
+    if (sim.error) { const d = (sim.error.data && (sim.error.data.data || sim.error.data)) || ''; const sel = typeof d === 'string' ? d.slice(0, 10) : ''; return REFUSED[sel] || `Not placed: the chain refused it (${sel || sim.error.message}).`; }
+    const s = await send(to, data); if (s.error) return `Not sent: ${s.error}`;
+    let rc: any = null; for (let i = 0; i < 600 && !rc; i++) { [rc] = (await rpc([['eth_getTransactionReceipt', [s.hash]]])).map(x => x.result); if (!rc) await new Promise(r => setTimeout(r, cfg.unlocked ? 50 : 500)); }
+    C.txs.unshift({ hash: s.hash!, what, ok: !!rc && rc.status === '0x1', block: rc ? parseInt(rc.blockNumber, 16) : 0 }); C.txs.length = Math.min(C.txs.length, 5);
+    return rc && rc.status === '0x1' ? '' : 'Not placed: the transaction reverted.';
+  }
+
+  let busy: Promise<void> | null = null;
+  C.poll = () => {
+    if (busy) return busy;
+    return (busy = (async () => {
+      try {
+        const [bn] = await rpc([['eth_blockNumber', []]]); const n = parseInt(bn.result, 16), tag = '0x' + n.toString(16), from = '0x' + (seen + 1).toString(16);
+        const need: number[] = []; for (let d = 0; d < 7; d++) if (!days[d] || !days[d]!.hasEnd) need.push(d); // all unfinished days: a reload late in the week needs them all
+        const r = await rpc([
+          ['eth_getBlockByNumber', [tag, false]], call(dep.hook, enc(SEL.clocks, pid), tag), call(dep.hook, enc(SEL.spot, pid), tag), call(dep.hook, enc(SEL.isInside, pid), tag),
+          call(dep.usdc, enc(SEL.balanceOf, cfg.you), tag), ['eth_getStorageAt', [dep.poolManager, '0x' + (BigInt(cfg.stateSlot) + 3n).toString(16), tag]], ['eth_getStorageAt', [dep.poolManager, myPosSlot, tag]],
+          ...(n > seen
+            ? ([['eth_getLogs', [{ address: dep.poolManager, topics: [TOPIC.swap, pid], fromBlock: from, toBlock: tag }]], ['eth_getLogs', [{ address: dep.market, topics: [[TOPIC.bet, TOPIC.settled], pid], fromBlock: from, toBlock: tag }]]] as [string, unknown[]][])
+            : ([['eth_chainId', []], ['eth_chainId', []]] as [string, unknown[]][])), // no new blocks (paused): no log range
+          ...need.map(d => call(dep.hook, enc(SEL.getDay, pid, d), tag)),
+        ]);
+        if (r.some(x => x.error)) throw new Error('read failed');
+        ts = parseInt(r[0].result.timestamp, 16); C.block = n;
+        const ck = words(r[1].result); clk = { tLast: Number(ck[1]), cum: i256(ck[2]) };
+        const sp = words(r[2].result); spotSqrt = Number(sp[0]) / Q96; spotR = ratio(sp[0]); spotTick = Number(i256(sp[1]));
+        C.inside = words(r[3].result)[0] === 1n;
+        const bal = Number(words(r[4].result)[0]) / 1e6; if (Math.abs(bal - S.bal) > 0.005) { const up = bal > S.bal; S.bal = bal; if (up && seen) S.balBump++; }
+        poolL = BigInt(r[5].result) & ((1n << 128n) - 1n);
+        const posL = BigInt(r[6].result) & ((1n << 128n) - 1n), known = S.lps.reduce((a, l) => a + (l.L || 0n), 0n); // your position, from the chain
+        if (posL > known) { const v = (cfg.usdcIs0 ? (2 * Number(posL - known)) / spotSqrt : 2 * Number(posL - known) * spotSqrt) / 1e6; S.lps.push({ t: (ts - start) / HR, amt: pendingAmt ?? Math.round(v), L: posL - known }); pendingAmt = null; }
+        // donate() pays in-range liquidity pro rata, so your share is your L over the pool's L; POOL_LIQ makes the page's share formula equal that
+        const poolUSD = (cfg.usdcIs0 ? (2 * Number(poolL)) / spotSqrt : 2 * Number(poolL) * spotSqrt) / 1e6, myL = S.lps.reduce((a, l) => a + (l.L || 0n), 0n), mine$ = S.lps.reduce((a, l) => a + l.amt, 0);
+        setPoolLiq(myL > 0n ? (mine$ * Number(poolL - myL)) / Number(myL) : Math.max(1, poolUSD));
+        need.forEach((d, i) => { const x = words(r[9 + i].result); if (x[0] === 1n) days[d] = { opened: true, hasClose: x[1] === 1n, hasEnd: x[2] === 1n, openTick: Number(i256(x[3])), hw: Number(i256(x[4])), openSqrt: x[5], cumClose: i256(x[6]) }; });
+        const logs: any[] = n > seen ? [...r[7].result, ...r[8].result] : [], nums = [...new Set(logs.filter(l => !l.blockTimestamp).map(l => l.blockNumber))]; // anvil puts blockTimestamp on each log
+        const times: Record<string, number> = {}; if (nums.length) { const tb = await rpc(nums.map(b => ['eth_getBlockByNumber', [b, false]] as [string, unknown[]])); tb.forEach((x, i) => (times[nums[i]] = parseInt(x.result.timestamp, 16))); }
+        const newSettled: number[] = [];
+        for (const l of logs) {
+          const lt = ((l.blockTimestamp ? parseInt(l.blockTimestamp, 16) : times[l.blockNumber]) - start) / HR, dat = words(l.data);
+          if (l.topics[0] === TOPIC.swap) { const k = Math.floor(lt * 4); if (k >= 0) q[k] = ratio(dat[2]); }
+          else if (l.topics[0] === TOPIC.bet) {
+            const d = Number(BigInt(l.topics[2])), who = '0x' + l.topics[3].slice(26), isTeam = who === team; if (isTeam) teamSeen[d] = true;
+            bets.push({ t: Math.max(d * DAY, lt), day: d, side: dat[0] === 1n ? 'break' : 'hold', amt: Number(dat[1]) / 1e6, who: who === you ? 'you' : names[who] || short(who), mine: who === you, team: isTeam });
+          } else { const d = Number(BigInt(l.topics[2])); C.settled[d] = { broke: dat[0] === 1n, avgTick: Number(i256(dat[1])), hold: Number(dat[2]) / 1e6, brk: Number(dat[3]) / 1e6, toLPs: Number(dat[4]) / 1e6 }; newSettled.push(d); }
+        }
+        seen = n; C.t = Math.max(0, Math.min(H_END, (ts - start) / HR));
+        // the feed, your bets and the drawn price, through the page's own structures
+        const s = sc(); s.ev = bets.filter(b => !b.mine && !b.team).map(b => ({ t: b.t, kind: 'bet' as const, day: b.day, side: b.side, amt: b.amt, who: b.who })).sort((a, b) => a.t - b.t);
+        S.mine = bets.filter(b => b.mine).map(b => ({ t: b.t, day: b.day, side: b.side, amt: b.amt })).sort((a, b) => b.t - a.t);
+        for (let h = 0; h <= Math.min(168, Math.floor(C.t)); h++) s.ratio[h] = C.price(h);
+        const hk = Math.floor(C.t * 4); if (hk !== marksAt) { marksAt = hk; s.marks = marks(s).filter(m => m.t <= C.t); }
+        for (const d of newSettled.sort((a, b) => a - b)) {
+          if (S.mine.some(b => b.day === d)) {
+            const [c] = await rpc([call(dep.market, enc(SEL.claimable, pid, d, cfg.you))]); C.claimable[d] = Number(words(c.result!)[0]) / 1e6;
+            settleDay(d, !C.live); if (C.claimable[d] > 0) await tx(dep.market, enc(SEL.claim, pid, d), `Claim day ${d + 1}`); // auto-claim
+          } else settleDay(d, !C.live);
+        }
+        if (C.fails >= 3) toast('Chain is back.', 'var(--text)'); C.fails = 0;
+      } catch { if (++C.fails === 3) toast('Chain offline. Retrying…', 'var(--text)'); }
+      finally { busy = null; }
+    })());
+  };
+
+  setChain(C);
+  for (const k of Object.keys(SC)) if (k !== cfg.which) delete SC[k];
+  S.sc = cfg.which; Object.assign(SC[cfg.which], { ev: [], marks: [], quote: 'USDC' }); // on this chain it is paired with USDC
+  S.wallet = short(cfg.you);
+  await C.poll(); await C.drive({}); C.live = true;
+  setInterval(() => void C.poll(), cfg.unlocked ? 250 : 1500);
+  if (cfg.drivable) setInterval(() => void C.drive({}), 1000);
+  return C;
+}
+export const chainOn = () => !!CH;
