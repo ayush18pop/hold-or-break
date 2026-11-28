@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Read panel options</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+:root{--page:#0d0f13;--card:#14171d;--raised:#1b1f27;--line:#272c36;--line2:#323846;--text:#eef0f4;--muted:#98a0ae;--faint:#6b7280;
+--hold:#35d49a;--hold-soft:rgba(53,212,154,.12);--hold-ink:#06261a;--brk:#ff6b3d;--brk-soft:rgba(255,107,61,.14);--brk-ink:#2b0d03;
+--f-head:"Space Grotesk",system-ui,sans-serif;--f-body:"Inter",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}html,body{background:var(--page)}
+body{margin:0;color:var(--text);font:400 14px/1.45 var(--f-body);padding:24px 16px 64px}
+.wrap{max-width:1240px;margin:0 auto;display:flex;flex-direction:column;gap:24px}
+h1{font:700 32px/1.1 var(--f-head);margin:0;letter-spacing:-.02em}
+.sub{color:var(--muted);max-width:68ch}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:2px}
+.seg button{height:30px;padding:0 12px;border-radius:6px;color:var(--muted);font:500 13px var(--f-body);background:none;border:0;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--raised);color:var(--text)}
+.lbl{font:600 11px/1.2 var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.stage{display:grid;grid-template-columns:390px minmax(0,1fr);gap:32px;align-items:start}
+.phone{width:390px;height:844px;border:1px solid var(--line2);border-radius:36px;overflow:hidden;position:relative;background:var(--page)}
+.scr{height:100%;overflow:auto;padding:12px 16px 96px;display:flex;flex-direction:column;gap:12px;scrollbar-width:none}
+.hdr{display:flex;align-items:center;gap:10px}.logo{font:700 18px var(--f-head);flex:1;display:flex;gap:8px;align-items:center}.logo i{width:18px;height:18px;border-radius:5px;background:linear-gradient(180deg,var(--hold) 0 50%,var(--brk) 50%)}
+.wal{height:36px;padding:0 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;font-size:13px}
+.rail{display:flex;gap:8px;overflow:hidden}
+.lchip{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);white-space:nowrap;font-size:13px}
+.lchip.on{background:var(--raised);border-color:var(--line2)}.lchip .x{color:var(--muted)}.lchip .v{font:700 10px var(--f-body);letter-spacing:.06em;color:var(--faint)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px}
+.score{padding:14px 16px 4px;display:flex;flex-direction:column;gap:6px}
+.who{display:flex;gap:10px;align-items:center}.tok{width:28px;height:28px;border-radius:50%;background:var(--raised);border:1px solid var(--line2);display:grid;place-items:center;font:700 12px var(--f-head)}
+.who h2{font:600 16px var(--f-head);margin:0}.phase{font-size:12px;color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.now{font-size:13px;color:var(--muted)}.big{font:700 32px/1 var(--f-head);letter-spacing:-.02em}.big.h{color:var(--hold)}.big.b{color:var(--brk)}
+.px{text-align:right}.px b{font:600 24px/1 var(--f-head);display:block}.px span{font-size:12px;color:var(--muted)}
+.why{font-size:13px;color:var(--muted)}.why b{color:var(--text)}
+.chart{height:200px;margin:4px 8px 8px;border-radius:8px;background:linear-gradient(180deg,transparent 18%,var(--hold-soft) 18% 82%,transparent 82%);position:relative}
+.chart:after{content:"";position:absolute;left:8px;right:60px;top:50%;height:2px;background:var(--text);clip-path:polygon(0 40%,10% 0,20% 70%,30% 20%,45% 90%,55% 10%,62% 60%,62% 100%,0 100%);opacity:.9}
+.week{padding:10px 16px 12px;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.dsq{height:40px;border-radius:10px;background:var(--raised);border:1px solid var(--line);display:grid;place-items:center;font-size:11px;color:var(--faint)}
+.dsq.b{background:var(--brk-soft);border-color:rgba(255,107,61,.45);color:var(--brk)}.dsq.t{border-color:var(--text);color:var(--text)}.dsq.f{background:none;border-style:dashed}
+.feed{padding:14px 16px}.feed .it{display:flex;justify-content:space-between;font-size:13px;padding:8px 0;border-top:1px solid var(--line)}
+.pbar{position:absolute;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px 16px 18px;background:var(--page);border-top:1px solid var(--line)}
+.pbar div{flex:1;height:52px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.pbar .h{background:var(--hold);color:var(--hold-ink)}.pbar .b{background:var(--brk);color:var(--brk-ink)}.pbar .o{background:var(--raised);color:var(--muted)}
+.pbar .n{font:700 14px var(--f-head)}.pbar .p{font-size:11px;opacity:.85}
+/* option pieces */
+.wp{display:flex;flex-direction:column;gap:6px}
+.wpbar{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;background:var(--raised)}.wpbar i{display:block}
+.wpk{display:flex;justify-content:space-between;align-items:baseline}.wpk b{font:700 24px/1 var(--f-head)}.wpk span{font-size:12px;color:var(--muted)}
+.sig{display:flex;gap:6px;flex-wrap:wrap}.sig span{font-size:12px;height:24px;display:inline-flex;align-items:center;padding:0 8px;border-radius:6px;border:1px solid var(--line);color:var(--muted)}
+.sig span.on{color:var(--text);border-color:var(--line2);background:var(--raised)}
+.fc{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--raised)}.fc b{font:700 24px var(--f-head)}.fc small{display:block;color:var(--muted);font-size:12px}
+.coach{padding:14px 16px;font-size:14px;color:var(--muted)}.coach b{color:var(--text)}
+.meter{position:relative;height:8px;border-radius:4px;background:var(--raised);margin:18px 0 6px}.meter i{position:absolute;top:-6px;width:2px;height:20px;background:var(--muted)}.meter em{position:absolute;top:-6px;width:10px;height:20px;border-radius:3px;background:var(--brk)}
+.notes{display:flex;flex-direction:column;gap:16px}
+.notes h2{font:600 22px var(--f-head);margin:0}
+.notes .ref{color:var(--muted)}
+.gl{display:grid;grid-template-columns:1fr 1fr;gap:16px}.gl div{padding:12px 14px;border:1px solid var(--line);border-radius:12px}.gl ul{margin:6px 0 0;padding-left:18px;color:var(--muted)}.gl li{margin:4px 0}
+.pick{display:inline-block;font:700 11px var(--f-body);letter-spacing:.08em;padding:4px 8px;border-radius:6px;background:var(--text);color:var(--page)}
+.cost{font-size:13px;color:var(--muted)}.cost b{color:var(--text)}
+@media(max-width:900px){.stage{grid-template-columns:1fr}.phone{width:100%;max-width:390px}.gl{grid-template-columns:1fr}}
+</style>
+<div class="wrap">
+  <div><h1>The Read: five options</h1><p class="sub">The job: tell a trader, in 5 seconds, how often days like this one broke, and whether today's payout is worth it. The numbers are from 252 real launch days (backtest/read_table.py). The phone is the real 390 × 844 screen.</p></div>
+  <div class="bar"><span class="lbl">Option</span><div class="seg" id="opt"></div><span class="lbl" style="margin-left:12px">Moment</span><div class="seg" id="cs"></div></div>
+  <div class="stage"><div class="phone"><div class="scr" id="scr"></div><div class="pbar" id="pbar"></div></div><div class="notes" id="notes"></div></div>
+</div>
+<script>
+const CASES={
+ calm:{label:'Calm morning',phase:'Day 4 of 7 · bets close in 8h 10m',px:'+1.2%',y:'Yesterday held',now:'Calm',win:'Mid-day',b:0,n:149,p:.003,hp:'1.02',bp:'38.1',paused:false,why:'Breaks above <b>+24%</b> or below <b>−19%</b>'},
+ awake:{label:'Awake morning',phase:'Day 3 of 7 · bets close in 14h 20m',px:'+19%',y:'Yesterday broke',now:'Near the edge',win:'First 6 hours',b:21,n:33,p:.64,hp:'1.42',bp:'2.31',paused:false,why:'Breaks above <b>+30%</b> or below <b>−23%</b>'},
+ paused:{label:'Paused',phase:'Day 2 · bets paused, price is outside the band',px:'+58%',y:'Yesterday broke',now:'Outside the band',win:'Mid-day',b:40,n:49,p:.82,hp:'—',bp:'—',paused:true,why:'Break needs it to stay out here from 18:00 to 24:00'}};
+const fair=p=>p<.005?'—':(1/p).toFixed(1)+'×', pc=p=>p<.005?'<1%':Math.round(p*100)+'%';
+const nowcast=c=>`<div class="row"><div><span class="now">If today ended now </span><span class="big ${c.paused?'b':'h'}">${c.paused?'BREAK':'HOLD'}</span></div><div class="px"><b>${c.px}</b><span>today</span></div></div>`;
+const sigs=c=>`<div class="sig"><span class="${c.y.includes('broke')?'on':''}">${c.y}</span><span class="${c.now!=='Calm'?'on':''}">${c.now}</span><span class="${c.win==='First 6 hours'?'on':''}">${c.win}</span></div>`;
+const wpbar=c=>`<div class="wp"><div class="wpk"><span><b style="color:var(--hold)">${pc(1-c.p)}</b> Hold</span><span>Break <b style="color:var(--brk)">${pc(c.p)}</b></span></div><div class="wpbar"><i style="flex:${Math.max(1-c.p,.01)};background:var(--hold)"></i><i style="flex:${Math.max(c.p,.01)};background:var(--brk)"></i></div><span style="font-size:12px;color:var(--muted)">${c.b} of ${c.n} days like this broke</span></div>`;
+const OPTS={
+ A:{name:'A. Forecast row',ref:'Apple Weather: the "chance of rain" row under the temperature',
+   score:c=>`${nowcast(c)}<div class="fc"><b>${pc(c.p)}</b><span>of days like this broke<small>${c.b} of ${c.n} · ${c.y.toLowerCase()} · ${c.now.toLowerCase()}</small></span></div><div class="why">${c.why}</div>`,
+   bar:c=>pb(c,'pays'),cost:'+60 px on the phone. Feed starts 60 px lower.',
+   gains:['Familiar: everyone reads "40% chance of rain".','Keeps the live verdict word as the hero.'],
+   loses:['Two heroes: the big HOLD and the big %, both shouting.','Early in the day, HOLD and "64% broke" seem to disagree. That confuses a beginner.','The payout and the fair price sit far apart.']},
+ B:{name:'B. Hold / Break bar',ref:'Google and Cricbuzz match pages: the live win-probability bar. Polymarket: % next to the buy buttons.',
+   score:c=>`<div class="row" style="align-items:flex-start"><div style="flex:1">${c.paused?`<div class="wp"><div class="wpk"><span class="now">Paused · out here at this hour</span><span>Break <b style="color:var(--brk)">${pc(c.p)}</b></span></div><div class="wpbar"><i style="flex:${1-c.p};background:var(--hold)"></i><i style="flex:${c.p};background:var(--brk)"></i></div><span style="font-size:12px;color:var(--muted)">${c.b} of ${c.n} days out here at this hour broke</span></div>`:wpbar(c)}</div><div class="px" style="padding-left:12px"><b>${c.px}</b><span>today</span></div></div>${sigs(c)}<div class="why">${c.why}</div>`,
+   bar:c=>pb(c,'fair'),cost:'+30 px on the phone: the bar replaces the HOLD/BREAK word; the signal chips are the new row.',
+   gains:['One hero answers the real question: how likely is a Break?','The bar takes the place of "If today ended now", which always said HOLD at 00:00 and taught nothing.','The signals sit right under the number, so the "why" is visible.','The buttons show pays vs fair, so the decision is two numbers side by side.'],
+   loses:['After 18:00 the bar has nothing to forecast. The verdict word comes back there (same slot, so no jump).','It uses both side colours in one more place.']},
+ C:{name:'C. Inside the bet slip',ref:'Polymarket market page: % on the Yes / No buttons; the analysis lives in the order panel',
+   score:c=>`${nowcast(c)}<div class="why">${c.why}</div>`,
+   bar:c=>c.paused?pb(c,'pays'):`<div class="h"><span class="n">HOLD ${pc(1-c.p)}</span><span class="p">pays ${c.hp}×</span></div><div class="b"><span class="n">BREAK ${pc(c.p)}</span><span class="p">pays ${c.bp}×</span></div>`,
+   cost:'0 px. Nothing above the fold changes.',
+   gains:['No height cost.','The read sits on the very buttons you press.'],
+   loses:['The signals hide in the sheet: you see 64% but not why.','On the phone, "BREAK 64%" reads like the price, not the history.','Laptop and phone tell it differently.']},
+ D:{name:'D. Coach sentence',ref:'Robinhood "Why is it moving" card; Revolut insight cards',
+   score:c=>`${nowcast(c)}<div class="why">${c.why}</div>`,
+   below:c=>`<div class="card coach"><span class="lbl">The read</span><br>${c.paused?`It's out of the band. <b>${c.b} of ${c.n}</b> days out here at this hour broke. Bets reopen if it comes back.`:`${c.y}, and it's ${c.now.toLowerCase()}. <b>${c.b} of ${c.n}</b> days like this broke. Break at <b>${c.bp}×</b> is ${c.p*parseFloat(c.bp)>1.2?'a good price':'not worth it'}.`}</div>`,
+   bar:c=>pb(c,'pays'),cost:'+96 px, below the chart. Off the first screen on the phone.',
+   gains:['Reads like a friend telling you.','Names the verdict outright: good price or not.'],
+   loses:['A paragraph: breaks progressive reveal.','Below the chart, so a phone user never sees it before tapping a button.','It tells you what to do, which turns the skill into an instruction.']},
+ E:{name:'E. Form strip',ref:'Cricbuzz recent-form dots; bet365 form guide W/L row',
+   score:c=>`${nowcast(c)}<div class="why">${c.why}</div>`,
+   week:c=>`<div class="week" style="grid-template-columns:repeat(7,1fr)"><div class="dsq">Held</div><div class="dsq ${c.y.includes('broke')?'b':''}">${c.y.includes('broke')?'Broke':'Held'}</div><div class="dsq t" style="flex-direction:column;display:flex;align-items:center;justify-content:center;line-height:1.1"><b style="font:700 13px var(--f-head)">${pc(c.p)}</b><span style="font-size:9px">break</span></div><div class="dsq f">D4</div><div class="dsq f">D5</div><div class="dsq f">D6</div><div class="dsq f">D7</div></div>`,
+   bar:c=>pb(c,'pays'),cost:'0 px. Today\'s square in the week strip shows the %.',
+   gains:['Yesterday and today sit next to each other: "runs" is visible.','No new section.'],
+   loses:['44 px square, 11 px text: too small for the one number you decide on.','Below the chart, far from the buttons.','The swinging and near-edge signals have nowhere to go.']}};
+function pb(c,mode){if(c.paused)return `<div class="o"><span class="n">HOLD</span><span class="p">paused</span></div><div class="o"><span class="n">BREAK</span><span class="p">paused</span></div>`;
+ const fh=fair(1-c.p),fb=fair(c.p);return mode==='fair'?`<div class="h"><span class="n">HOLD</span><span class="p">pays ${c.hp}× · fair ${fh}</span></div><div class="b"><span class="n">BREAK</span><span class="p">pays ${c.bp}× · fair ${fb}</span></div>`:`<div class="h"><span class="n">HOLD</span><span class="p">pays ${c.hp}×</span></div><div class="b"><span class="n">BREAK</span><span class="p">pays ${c.bp}×</span></div>`}
+let O='B',C='awake';
+function render(){const o=OPTS[O],c=CASES[C];
+ document.getElementById('scr').innerHTML=`<div class="hdr"><div class="logo"><i></i>Hold or Break</div><div class="wal">$1,000</div></div>
+ <div class="rail"><div class="lchip on"><b>PANGEA</b><span class="x">D3 ${c.px}</span><span class="v">${O==='B'?'BREAK '+pc(c.p):'HOLD'}</span></div><div class="lchip"><b>AXIS</b><span class="x">D3 +1.1%</span><span class="v">${O==='B'?'BREAK 3%':'HOLD'}</span></div><div class="lchip"><b>vAPI</b><span class="x">D3 −2%</span></div></div>
+ <div class="card"><div class="score"><div class="who"><span class="tok">P</span><h2>PANGEA</h2><span class="phase">${c.phase}</span></div>${o.score(c)}</div><div class="chart"></div>${o.week?o.week(c):`<div class="week"><div class="dsq">Held</div><div class="dsq ${c.y.includes('broke')?'b':''}">${c.y.includes('broke')?'Broke':'Held'}</div><div class="dsq t">Live</div><div class="dsq f">D4</div><div class="dsq f">D5</div><div class="dsq f">D6</div><div class="dsq f">D7</div></div>`}</div>
+ ${o.below?o.below(c):''}<div class="card feed"><b>Live</b><div class="it"><span>kai.eth bet $120 on Break</span><span style="color:var(--faint)">D3 02:10</span></div><div class="it"><span>mira bet $60 on Hold</span><span style="color:var(--faint)">D3 01:40</span></div></div>`;
+ document.getElementById('pbar').innerHTML=o.bar(c);
+ document.getElementById('notes').innerHTML=`<h2>${o.name} ${O==='B'?'<span class="pick">PICK</span>':''}</h2><div class="ref">Reference: ${o.ref}</div><div class="cost">Phone cost: <b>${o.cost}</b></div><div class="gl"><div><span class="lbl">Gains</span><ul>${o.gains.map(x=>`<li>${x}</li>`).join('')}</ul></div><div><span class="lbl">Loses</span><ul>${o.loses.map(x=>`<li>${x}</li>`).join('')}</ul></div></div>`;
+ document.querySelectorAll('#opt button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===O));document.querySelectorAll('#cs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===C));}
+document.getElementById('opt').innerHTML=Object.keys(OPTS).map(k=>`<button data-v="${k}">${k}</button>`).join('');
+document.getElementById('cs').innerHTML=Object.entries(CASES).map(([k,c])=>`<button data-v="${k}">${c.label}</button>`).join('');
+document.querySelectorAll('#opt button').forEach(b=>b.onclick=()=>{O=b.dataset.v;render()});
+document.querySelectorAll('#cs button').forEach(b=>b.onclick=()=>{C=b.dataset.v;render()});
+render();
+</script>

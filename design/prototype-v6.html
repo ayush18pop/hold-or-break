@@ -1,0 +1,1099 @@
+<title>Hold or Break</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* v6 layout: a match centre. Score strip + today's chart (the focal point) + the week strip (7 squares, like a cricket "this over" strip)
+   on the left; the bet slip is the one action home on the right (pinned odds bar + sheet on phones); live feed below.
+   Colour: green = Hold, orange = Break, nothing else is coloured. Calm days stay neutral in the strip so wild days pull the eye. */
+:root{
+  --page:#0d0f13; --card:#14171d; --raised:#1b1f27; --line:#272c36; --line2:#323846;
+  --text:#eef0f4; --muted:#98a0ae; --faint:#6b7280;
+  --hold:#35d49a; --hold-soft:rgba(53,212,154,.12); --hold-ink:#06261a;
+  --brk:#ff6b3d; --brk-soft:rgba(255,107,61,.14); --brk-ink:#2b0d03;
+  --f-head:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+  --f-body:"Inter",ui-sans-serif,system-ui,-apple-system,sans-serif;
+  --ease-out:cubic-bezier(.23,1,.32,1); --ease-io:cubic-bezier(.77,0,.175,1);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{background:var(--page)}
+body{margin:0;color:var(--text);font:400 14px/1.45 var(--f-body);-webkit-font-smoothing:antialiased;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:40;background:var(--page)}
+[hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+button{transition:transform .12s var(--ease-out),background-color .2s var(--ease-out),color .2s var(--ease-out),border-color .2s var(--ease-out)}
+button:active:not(:disabled){transform:scale(.97)}
+svg.i{width:14px;height:14px;display:block;flex:none}
+.wrap{max-width:1180px;margin:0 auto}
+.lbl{font:600 11px/1.2 var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.sideH{color:var(--hold);font-weight:600} .sideB{color:var(--brk);font-weight:600}
+
+/* Prototype controls (not product UI). One drawn height: 32px. */
+.demo{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed var(--line2);font-size:12px;color:var(--muted)}
+.demo .tagp{font:600 10px/1 var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--faint);border:1px dashed var(--line2);height:32px;display:inline-flex;align-items:center;padding:0 8px;border-radius:8px}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:2px;height:32px}
+.seg button{height:26px;padding:0 10px;border-radius:6px;color:var(--muted);font-size:12px;font-weight:500}
+.seg button[aria-pressed="true"]{background:var(--raised);color:var(--text)}
+.demo select{height:32px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:0 8px;font:500 12px var(--f-body);max-width:220px}
+.ctl{height:32px;min-width:32px;padding:0 10px;border-radius:8px;background:var(--card);border:1px solid var(--line);color:var(--text);font-size:12px;font-weight:500;display:inline-grid;place-items:center}
+.ctl .ic{grid-area:1/1;transition:opacity .18s var(--ease-out),filter .18s var(--ease-out),transform .18s var(--ease-out)}
+.ctl .ic.off{opacity:0;filter:blur(4px);transform:scale(.8)}
+.demo .sp{flex:1}
+.demo .tagp.live{border-style:solid;color:var(--muted);gap:6px;letter-spacing:.04em;font-variant-numeric:tabular-nums;cursor:pointer;background:var(--card)}
+.demo .tagp.live .lx{white-space:pre}
+.demo .tagp.live .ld{width:6px;height:6px;border-radius:50%;background:var(--muted)}
+
+/* Header */
+header{display:flex;align-items:center;gap:16px;padding:12px 0}
+.logo{font:700 18px/1 var(--f-head);letter-spacing:-.02em;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.logo i{width:18px;height:18px;border-radius:5px;background:linear-gradient(180deg,var(--hold) 0 50%,var(--brk) 50%);display:inline-block}
+.rail{display:flex;gap:8px;overflow-x:auto;flex:1;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.lchip{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);white-space:nowrap;font-size:13px}
+.lchip[aria-current="true"]{border-color:var(--line2);background:var(--raised)}
+.lchip b{font-weight:600} .lchip .x{color:var(--muted)}
+.lchip .v{font:700 10px/1 var(--f-body);letter-spacing:.06em}
+.lchip .v.h{color:var(--faint)} .lchip .v.b{color:var(--brk)} .lchip .v.a{color:var(--text)}
+.wallet{height:36px;padding:0 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;gap:8px;font-size:13px;white-space:nowrap}
+.wallet .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.wallet .v{display:inline-block}
+.wallet .v.bump{animation:bump .5s var(--ease-out)}
+@keyframes bump{30%{transform:translateY(-2px) scale(1.06)}}
+
+/* Grid */
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px}
+.main{display:flex;flex-direction:column;gap:16px;min-width:0}
+
+/* Score strip */
+.score{padding:16px 20px 4px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:end}
+.who{display:flex;align-items:center;gap:10px;grid-column:1/-1;flex-wrap:wrap;row-gap:4px}
+.tok{width:28px;height:28px;border-radius:50%;background:var(--raised);border:1px solid var(--line2);display:grid;place-items:center;font:700 12px var(--f-head);flex:none}
+.who h1{font:600 16px/1.2 var(--f-head);margin:0}
+.phase{font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
+.phase .dot{width:6px;height:6px;border-radius:50%;background:var(--text)}
+.phase.paused{color:var(--text)}
+.verdict{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;min-width:0}
+.verdict .now{font-size:13px;color:var(--muted)}
+.verdict .big{font:700 40px/1 var(--f-head);letter-spacing:-.02em;transition:color .3s var(--ease-out)}
+.big.h{color:var(--hold)} .big.b{color:var(--brk)}
+.big.wipe{animation:wipe .5s var(--ease-out)}
+@keyframes wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.px{text-align:right}
+.px .x{font:600 28px/1 var(--f-head);letter-spacing:-.01em}
+.px .sub{font-size:12px;color:var(--muted)}
+.why{grid-column:1/-1;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;min-height:20px}
+.why b{color:var(--text);font-weight:600}
+.ibtn{width:18px;height:18px;border-radius:50%;border:1px solid var(--line2);color:var(--muted);font:600 11px/16px var(--f-body);text-align:center;flex:none}
+
+/* The Read (before 18:00 it takes the verdict's slot): how often days like this broke, and why */
+.read{display:flex;flex-direction:column;gap:6px;min-width:0;width:100%;max-width:460px}
+.read .rk{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:13px;color:var(--muted)}
+.read .rk b{font:700 28px/1 var(--f-head);letter-spacing:-.02em}
+.read .rk .h{color:var(--hold)} .read .rk .b{color:var(--brk)}
+.rbar{display:flex;height:10px;border-radius:5px;overflow:hidden;gap:2px;background:var(--raised)}
+.rbar i{display:block;height:100%;flex:1 1 0;transition:flex-grow .45s var(--ease-io)}
+.rbar .h{background:var(--hold)} .rbar .b{background:var(--brk)}
+.rsrc{font-size:12px;color:var(--muted);text-align:left;padding:0;text-decoration:underline dotted var(--faint);text-underline-offset:3px;width:fit-content}
+.sig{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;padding-top:4px}
+.sig span{font-size:12px;height:24px;display:inline-flex;align-items:center;padding:0 8px;border-radius:6px;border:1px solid var(--line);color:var(--faint)}
+.sig span.on{color:var(--text);border-color:var(--line2);background:var(--raised)}
+
+/* Chart */
+.chead{display:flex;justify-content:space-between;align-items:center;padding:8px 20px 0}
+.chead .ro{font-size:12px;color:var(--muted);min-height:18px}
+.chead .ro b{color:var(--text);font-weight:600}
+.chartbox{position:relative;height:300px;margin:4px 8px 0}
+canvas{display:block;width:100%;height:100%;touch-action:pan-y}
+
+/* Week strip */
+.week{padding:12px 20px 16px;border-top:1px solid var(--line);margin-top:8px;display:flex;flex-direction:column;gap:8px}
+.week .wh{display:flex;justify-content:space-between;align-items:center}
+.week .wh b{font:600 13px var(--f-head)}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.dsq{height:44px;border-radius:10px;background:var(--raised);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:11px;color:var(--faint);transition:transform .2s var(--ease-out)}
+.dsq b{font:600 12px/1 var(--f-head);color:var(--muted)}
+.dsq.held b{color:var(--text)}
+.dsq.broke{background:var(--brk-soft);border-color:rgba(255,107,61,.45);color:var(--brk)}
+.dsq.broke b{color:var(--brk)}
+.dsq.today{border-color:var(--text);color:var(--text)}
+.dsq.future{background:transparent;border-style:dashed}
+.dsq.land{animation:land .45s var(--ease-out)}
+@keyframes land{0%{transform:scale(.9)}55%{transform:scale(1.04)}100%{transform:none}}
+.dtip{font-size:12px;color:var(--muted);min-height:0}
+.dtip b{color:var(--text);font-weight:600}
+
+/* Feed */
+.feed{padding:16px 20px}
+.feed-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.feed-head h2{font:600 14px var(--f-head);margin:0}
+.feed ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.feed li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.feed li.new{animation:fin .28s var(--ease-out)}
+.feed li:first-child{border-top:0}
+@keyframes fin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.av{width:28px;height:28px;border-radius:50%;background:var(--raised);display:grid;place-items:center;font:600 10px var(--f-body);color:var(--muted)}
+.av.sys{background:transparent;border:1px dashed var(--line2)}
+.feed .t{font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.feed .t b{font-weight:600}
+.feed .when{font-size:12px;color:var(--faint);white-space:nowrap}
+.more{font-size:12px;color:var(--muted);padding:8px 0 0}
+
+/* Slip (the one action home) */
+.slip{padding:16px;display:flex;flex-direction:column;gap:14px;position:sticky;top:12px}
+.slip h2{font:600 14px var(--f-head);margin:0;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.slip h2 .lk{display:inline-flex;align-items:center;gap:6px}
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.side{border-radius:12px;padding:12px;text-align:left;border:1px solid var(--line);background:var(--raised);display:flex;flex-direction:column;gap:2px;min-height:68px;position:relative}
+.side .n{font:700 15px/1.1 var(--f-head);letter-spacing:.02em}
+.side .p{font-size:12px;color:var(--muted)}
+.side .f{font-size:11px;color:var(--faint)} .side .f.good{color:var(--text)}
+.side.h .n{color:var(--hold)} .side.b .n{color:var(--brk)}
+.side.h[aria-pressed="true"]{border-color:var(--hold);background:var(--hold-soft)}
+.side.b[aria-pressed="true"]{border-color:var(--brk);background:var(--brk-soft)}
+.side:disabled{cursor:not-allowed}
+.side:disabled .n{color:var(--faint)}
+.side:disabled[aria-pressed="true"]{border-color:var(--line2);background:var(--raised)}
+.side .lock{position:absolute;top:12px;right:12px;color:var(--muted)}
+.amt{display:flex;flex-direction:column;gap:8px}
+.amt .row{display:flex;align-items:center;gap:8px;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:0 12px;height:48px}
+.amt .row span{color:var(--muted);font-size:18px}
+.amt input{flex:1;min-width:0;background:none;border:0;color:var(--text);font:600 20px var(--f-head);outline:none}
+.amt input:disabled{color:var(--faint)}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.chips button{height:32px;border-radius:8px;background:var(--raised);border:1px solid var(--line);font-size:12px;color:var(--muted);font-weight:500}
+.chips button:disabled{opacity:.5;cursor:not-allowed}
+.receipt{display:flex;flex-direction:column}
+.receipt > div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
+.receipt > div:first-child{border-top:0}
+.receipt b{color:var(--text);font-weight:600;text-align:right}
+.cta{height:48px;border-radius:12px;font:600 15px var(--f-body);width:100%;display:flex;align-items:center;justify-content:center;gap:8px}
+.cta.h{background:var(--hold);color:var(--hold-ink)} .cta.b{background:var(--brk);color:var(--brk-ink)}
+.cta.n{background:var(--text);color:var(--page)}
+.cta:disabled{background:var(--raised);color:var(--muted);cursor:not-allowed}
+.cta.done{background:var(--raised);color:var(--text)}
+.note{font-size:12px;color:var(--muted)}
+.note.err{color:var(--brk)}
+.note:empty{display:none}
+.pos{display:flex;flex-direction:column;gap:6px}
+.pos .it{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:8px 10px;border-radius:10px;background:var(--raised)}
+.pos .it.grow{animation:grow .35s var(--ease-out)}
+@keyframes grow{from{opacity:0;max-height:0;padding-block:0}to{opacity:1;max-height:60px}}
+.pos .it .r{text-align:right}
+.pos .it small{display:block;color:var(--faint);font-size:11px}
+.pos .sum{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;padding:2px 2px 0}
+.split{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--raised);gap:2px}
+.split i{display:block;height:100%}
+.splitk{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+
+/* Phone pinned bar + sheet */
+.pbar{display:none}
+.scrim{position:fixed;inset:0;background:rgba(5,6,9,.62);z-index:50;opacity:0;pointer-events:none;transition:opacity .25s var(--ease-out)}
+.scrim.on{opacity:1;pointer-events:auto}
+
+/* Toasts */
+.toasts{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none}
+.toast{pointer-events:auto;max-width:340px;background:var(--raised);border:1px solid var(--line2);border-radius:12px;padding:10px 12px 10px 14px;font-size:13px;display:flex;gap:10px;align-items:center;box-shadow:0 12px 32px rgba(0,0,0,.45);animation:tin .3s var(--ease-out)}
+.toast .k{width:8px;height:8px;border-radius:50%;flex:none}
+.toast b{font-weight:600}
+.toast button{color:var(--faint);font-size:16px;line-height:1;padding:2px 4px}
+.toast button.act{color:var(--text);font-size:13px;font-weight:600;padding:6px 10px;border-radius:8px;background:var(--card);border:1px solid var(--line2);white-space:nowrap}
+@keyframes tin{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+
+/* Dialogs */
+.dlg{position:fixed;left:50%;top:50%;z-index:55;width:min(420px,calc(100vw - 32px));max-height:calc(100vh - 48px);overflow:auto;transform:translate(-50%,-48%) scale(.96);opacity:0;pointer-events:none;
+  background:var(--card);border:1px solid var(--line2);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:16px;visibility:hidden;transition:transform .3s var(--ease-out),opacity .2s var(--ease-out),visibility 0s .32s}
+.dlg.on{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1);visibility:visible;transition-delay:0s}
+.dlg h3{font:600 18px var(--f-head);margin:0}
+.dlg p{margin:0;font-size:14px;color:var(--muted)}
+.dlg p b{color:var(--text)}
+.stamp{font:700 44px/1 var(--f-head);letter-spacing:-.02em;clip-path:inset(0 100% 0 0)}
+.dlg.on .stamp{animation:wipe2 .6s .1s var(--ease-out) forwards}
+@keyframes wipe2{to{clip-path:inset(0 0 0 0)}}
+.mine{display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px;border-radius:12px;background:var(--raised)}
+.mine .v{font:700 28px var(--f-head)}
+.dlg .alt{font-size:13px;color:var(--muted);text-align:center;text-decoration:underline;text-underline-offset:3px}
+.steps{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{display:grid;grid-template-columns:22px 1fr;gap:10px;font-size:14px;color:var(--muted)}
+.steps li::before{counter-increment:s;content:counter(s);width:22px;height:22px;border-radius:50%;border:1px solid var(--line2);display:grid;place-items:center;font:600 11px var(--f-body);color:var(--text)}
+.steps b{color:var(--text);font-weight:600}
+.dlg .seg{align-self:flex-start}
+.dlg .src{font-size:12px;color:var(--faint)}
+
+@media (max-width:900px){
+  .demo{overflow-x:auto;scrollbar-width:none}
+  .demo::-webkit-scrollbar{display:none}
+  .demo>*{flex:none}
+  .demo .sp{display:none}
+  .demo .tagp.live .lx{display:none} /* phone: "Live" only, so play and speed stay on screen; the block is in the On chain tab */
+  .sheet.on~.toasts,.dlg.on~.toasts{opacity:0;visibility:hidden} /* a toast never covers the sheet's button */
+  header{flex-wrap:wrap;row-gap:10px;gap:10px;padding:10px 0}
+  .logo{flex:1}
+  .rail{order:3;flex:0 0 100%}
+  .score{padding:14px 16px 4px}
+  .chead{padding:8px 16px 0}
+  .week{padding:12px 16px 14px}
+  .feed{padding:14px 16px}
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .slip.desk{display:none}
+  .chartbox{height:230px}
+  .verdict .big{font-size:32px}
+  .read .rk b{font-size:24px}
+  .px .x{font-size:24px}
+  .wallet .w{display:none}
+  body{padding-bottom:96px}
+  .pbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:45;gap:8px;background:var(--page);border-top:1px solid var(--line);
+    padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+  .pbar > button{flex:1;height:52px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+  .pbar .n{font:700 14px/1 var(--f-head);display:inline-flex;align-items:center;gap:6px} .pbar .p{font-size:11px;opacity:.8}
+  .pbar .h{background:var(--hold);color:var(--hold-ink)} .pbar .b{background:var(--brk);color:var(--brk-ink)} .pbar .n1{background:var(--text);color:var(--page)}
+  .pbar .off{background:var(--raised);color:var(--muted)}
+  .pbar .pstat{flex:1;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:var(--muted)}
+  .pbar .pstat .n{color:var(--text)}
+  #info{left:0;right:0;top:auto;bottom:0;width:auto;max-height:86vh;border-radius:20px 20px 0 0;border-bottom:0;transform:translateY(100%);opacity:1;visibility:hidden;transition:transform .32s var(--ease-out),visibility 0s .32s;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+  #info.on{transform:none;visibility:visible;transition-delay:0s}
+  .sheet{position:fixed;left:0;right:0;top:auto;bottom:0;z-index:55;max-height:86vh;overflow:auto;border-radius:20px 20px 0 0;border:1px solid var(--line2);border-bottom:0;
+    transform:translateY(100%);visibility:hidden;transition:transform .32s var(--ease-out),visibility 0s .32s;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+  .sheet.on{transform:none;visibility:visible;transition-delay:0s}
+  .sheet .grab{width:36px;height:4px;border-radius:2px;background:var(--line2);margin:-4px auto 0}
+  .toasts{left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));align-items:stretch}
+  .toast{max-width:none}
+  .demo .lab{display:none}
+}
+@media (min-width:901px){ .sheet{display:none} }
+/* ===================== Looks (design/DESIGN-v6-look.md): ?look=A..E. No attribute = "Now" ===================== */
+/* Shared type system for every look: one focal number (Break chance before 18:00, the verdict after), ticker 22, today's move 24 */
+html[data-look] body{background:transparent}
+html[data-look] #rB,html[data-look] .verdict .big{font-size:64px;line-height:.92}
+html[data-look] #rH{font-size:15px;font-weight:600}
+html[data-look] .read .rk{align-items:flex-end}
+html[data-look] .read{gap:8px}
+html[data-look] .px .x{font-size:24px}
+html[data-look] .who h1{font-size:22px}
+html[data-look] .fx{position:fixed;inset:0;z-index:-1;pointer-events:none}
+@media (max-width:900px){html[data-look] #rB,html[data-look] .verdict .big{font-size:48px} html[data-look] .px .x{font-size:20px} html[data-look] .who h1{font-size:20px}}
+
+/* A. Floodlight: match night. Barlow Condensed scoreboard numbers, floodlight cones, team-kit buttons */
+html[data-look=A]{--page:#080b12;--card:#0f1420;--raised:#161c2b;--line:#1f2738;--line2:#2b3448;--text:#f2f4f8;--muted:#8f9ab0;--faint:#5f6a82;
+  --hold:#2fe39a;--hold-soft:rgba(47,227,154,.13);--hold-ink:#03200f;--brk:#ff5a2a;--brk-soft:rgba(255,90,42,.15);--brk-ink:#2a0a02;
+  --f-head:"Barlow Condensed",ui-sans-serif,sans-serif;--f-body:"Barlow",ui-sans-serif,sans-serif;--f-chart:"Barlow Condensed";--band:rgba(47,227,154,.06);--shade:rgba(170,195,255,.045)}
+html[data-look=A] .fx{background:radial-gradient(ellipse 46% 40% at 8% -4%,rgba(190,210,255,.22),transparent 72%),radial-gradient(ellipse 46% 40% at 92% -4%,rgba(190,210,255,.22),transparent 72%),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='1000' viewBox='0 0 1600 1000' fill='none' stroke='%23b4c8ff' stroke-opacity='.07' stroke-width='2'%3E%3Crect x='60' y='60' width='1480' height='880' rx='4'/%3E%3Cpath d='M800 60v880'/%3E%3Ccircle cx='800' cy='500' r='130'/%3E%3Crect x='60' y='300' width='190' height='400'/%3E%3Crect x='1350' y='300' width='190' height='400'/%3E%3C/svg%3E") center 40px/1600px auto no-repeat,linear-gradient(180deg,#0d1426 0,#080b12 620px)}
+html[data-look=A] .card{border-radius:10px;background:linear-gradient(180deg,#111828,#0e131f)}
+html[data-look=A] #rB,html[data-look=A] .verdict .big,html[data-look=A] .stamp{font-weight:800;letter-spacing:0}
+html[data-look=A] .read .rk,html[data-look=A] .verdict .now{font:600 14px var(--f-head);letter-spacing:.08em;text-transform:uppercase}
+html[data-look=A] .rbar{height:14px;border-radius:3px}
+html[data-look=A] .logo{font:800 22px/1 var(--f-head);text-transform:uppercase;letter-spacing:.03em}
+html[data-look=A] .who h1{font-weight:800;text-transform:uppercase;letter-spacing:.03em}
+html[data-look=A] .px .x{font-weight:700;font-size:28px}
+html[data-look=A] .lbl,html[data-look=A] .week .wh b,html[data-look=A] .feed-head h2,html[data-look=A] .slip h2{font-family:var(--f-head);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:14px}
+html[data-look=A] .side{border-radius:8px}
+html[data-look=A] .side .n{font:800 24px/1 var(--f-head);letter-spacing:.04em}
+html[data-look=A] .side.h[aria-pressed=true]:not(:disabled){background:var(--hold);border-color:var(--hold)}
+html[data-look=A] .side.b[aria-pressed=true]:not(:disabled){background:var(--brk);border-color:var(--brk)}
+html[data-look=A] .side.h[aria-pressed=true]:not(:disabled) *,html[data-look=A] .side.b[aria-pressed=true]:not(:disabled) *{color:var(--hold-ink)!important}
+html[data-look=A] .side.b[aria-pressed=true]:not(:disabled) *{color:var(--brk-ink)!important}
+html[data-look=A] .cta,html[data-look=A] .pbar .n{font:800 19px var(--f-head);letter-spacing:.06em;text-transform:uppercase;border-radius:8px}
+html[data-look=A] .pbar>button{border-radius:8px}
+html[data-look=A] .dsq{border-radius:6px} html[data-look=A] .dsq b{font:800 15px/1 var(--f-head);text-transform:uppercase;letter-spacing:.04em}
+html[data-look=A] .amt input{font:700 26px var(--f-head)}
+html[data-look=A] .chips button,html[data-look=A] .lchip,html[data-look=A] .wallet{border-radius:6px}
+
+/* B. Desk: trading terminal. IBM Plex Mono numbers and labels, dot-grid paper, hairlines, outline buttons */
+html[data-look=B]{--page:#06080a;--card:#0b0e12;--raised:#11151b;--line:#1a2028;--line2:#28313d;--text:#e6e9ee;--muted:#8b94a3;--faint:#5d6676;
+  --hold:#3ddc97;--hold-soft:rgba(61,220,151,.09);--hold-ink:#04180f;--brk:#ff7b3a;--brk-soft:rgba(255,123,58,.11);--brk-ink:#260c01;
+  --f-head:"IBM Plex Mono",ui-monospace,monospace;--f-body:"IBM Plex Sans",ui-sans-serif,sans-serif;--f-chart:"IBM Plex Mono";--band:rgba(61,220,151,.05);--shade:rgba(255,255,255,.03)}
+html[data-look=B] .fx{background:radial-gradient(circle at 1px 1px,rgba(255,255,255,.08) 1px,transparent 1.4px) 0 0/20px 20px,linear-gradient(rgba(120,200,160,.05) 1px,transparent 1px) 0 0/100px 100px,linear-gradient(90deg,rgba(120,200,160,.05) 1px,transparent 1px) 0 0/100px 100px;-webkit-mask-image:linear-gradient(180deg,#000 0,transparent 820px);mask-image:linear-gradient(180deg,#000 0,transparent 820px)}
+html[data-look=B] .card,html[data-look=B] .dlg{border-radius:4px}
+html[data-look=B] #rB,html[data-look=B] .verdict .big{font-weight:600;letter-spacing:-.05em}
+html[data-look=B] .lbl,html[data-look=B] .read .rk,html[data-look=B] .verdict .now,html[data-look=B] .phase,html[data-look=B] .feed .when,html[data-look=B] .sig span{font-family:var(--f-head);font-size:11px;letter-spacing:.04em;text-transform:uppercase}
+html[data-look=B] .side,html[data-look=B] .cta,html[data-look=B] .amt .row,html[data-look=B] .chips button,html[data-look=B] .lchip,html[data-look=B] .wallet,html[data-look=B] .pos .it,html[data-look=B] .dsq,html[data-look=B] .pbar>button,html[data-look=B] .sig span,html[data-look=B] .toast{border-radius:3px}
+html[data-look=B] .side{background:transparent}
+html[data-look=B] .side .n{font:600 14px var(--f-head);letter-spacing:.1em}
+html[data-look=B] .cta,html[data-look=B] .pbar .n{font:600 13px var(--f-head);letter-spacing:.1em;text-transform:uppercase}
+html[data-look=B] .chips button{font-family:var(--f-head)}
+html[data-look=B] .rbar{height:6px;border-radius:1px}
+html[data-look=B] .logo{font:600 15px var(--f-head);letter-spacing:.02em}
+html[data-look=B] .logo i{border-radius:1px}
+html[data-look=B] .feed li,html[data-look=B] .receipt>div{font-family:var(--f-body)}
+
+/* C. Paper: editorial light. Instrument Serif headline numbers, warm paper with grain, ink hairlines */
+html[data-look=C]{--page:#f3efe6;--card:#fffdf8;--raised:#f3eee3;--line:#e5dece;--line2:#cfc6b2;--text:#17150f;--muted:#655e50;--faint:#8f8774;
+  --hold:#0e7a4f;--hold-soft:rgba(14,122,79,.09);--hold-ink:#ffffff;--brk:#d9441a;--brk-soft:rgba(217,68,26,.09);--brk-ink:#ffffff;
+  --f-head:"Instrument Serif",ui-serif,Georgia,serif;--f-body:"Inter Tight",ui-sans-serif,sans-serif;--f-chart:"Inter Tight";--band:rgba(14,122,79,.065);--shade:rgba(23,21,15,.035);color-scheme:light}
+html[data-look=C] .fx{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),linear-gradient(180deg,#ece3cf 0,rgba(243,239,230,0) 420px)}
+html[data-look=C] .card{box-shadow:0 1px 0 rgba(23,21,15,.04),0 8px 24px -12px rgba(23,21,15,.10)}
+html[data-look=C] #rB,html[data-look=C] .verdict .big,html[data-look=C] .stamp,html[data-look=C] .mine .v{font-weight:400;font-size:76px;letter-spacing:-.02em}
+html[data-look=C] .who h1,html[data-look=C] .logo,html[data-look=C] .dlg h3{font-weight:400;font-size:26px;letter-spacing:-.01em}
+html[data-look=C] .logo{font-size:24px}
+html[data-look=C] .px .x{font-weight:400;font-size:30px}
+html[data-look=C] .side .n,html[data-look=C] .dsq b,html[data-look=C] .week .wh b,html[data-look=C] .feed-head h2,html[data-look=C] .slip h2,html[data-look=C] .pbar .n,html[data-look=C] .tok{font-family:var(--f-body);font-weight:700}
+html[data-look=C] .feed-head h2,html[data-look=C] .slip h2,html[data-look=C] .week .wh b{font:400 22px var(--f-head)}
+html[data-look=C] .amt input{font:600 22px var(--f-body)}
+html[data-look=C] .read .rk b#rH{font-family:var(--f-body)}
+html[data-look=C] .note.err{color:#b3370f}
+html[data-look=C] .scrim{background:rgba(23,21,15,.32)}
+html[data-look=C] .toast{box-shadow:0 12px 32px rgba(23,21,15,.16)}
+html[data-look=C] .dsq.broke{border-color:rgba(217,68,26,.4)}
+html[data-look=C] .stamp{font-size:60px}
+@media (max-width:900px){html[data-look=C] #rB,html[data-look=C] .verdict .big{font-size:56px} html[data-look] .stamp{font-size:44px!important;white-space:nowrap}}
+
+/* D. Forecast: the background is the state of the day (calm teal, awake amber, paused storm, final-6h night). Glass cards, a giant thin number */
+/* dark glass (40% of the page colour), not white glass: on the brightest sky every text passes (text 11.2:1, muted 6.5, faint 4.4, Hold 7.5, Break 4.9) */
+html[data-look=D]{--page:#070b10;--card:rgba(7,11,16,.40);--raised:rgba(255,255,255,.065);--line:rgba(255,255,255,.11);--line2:rgba(255,255,255,.18);--text:#f4f7fb;--muted:rgba(232,240,250,.74);--faint:rgba(232,240,250,.56);
+  --hold:#3ee6a4;--hold-soft:rgba(62,230,164,.15);--hold-ink:#03231a;--brk:#ff8352;--brk-soft:rgba(255,131,82,.17);--brk-ink:#2b0b02;
+  --f-head:"Bricolage Grotesque",ui-sans-serif,sans-serif;--f-body:"Manrope",ui-sans-serif,sans-serif;--f-chart:"Manrope";--band:rgba(62,230,164,.07);--shade:rgba(255,255,255,.04)}
+html[data-look=D] .sky{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.2s var(--ease-io)}
+html[data-look=D] .sky[data-m=calm]{background:radial-gradient(130% 75% at 50% -12%,#145a57 0%,#0b2a2c 42%,#070b10 82%)}
+html[data-look=D] .sky[data-m=awake]{background:radial-gradient(130% 75% at 50% -12%,#7a4a10 0%,#33210b 42%,#070b10 82%)}
+html[data-look=D] .sky[data-m=out]{background:radial-gradient(130% 75% at 50% -12%,#8a2a0e 0%,#3a1208 42%,#070b10 82%)}
+html[data-look=D] .sky[data-m=final]{background:radial-gradient(130% 75% at 50% -12%,#2c2f7a 0%,#141640 42%,#070b10 82%)}
+html[data-look=D] .sky[data-m=over]{background:radial-gradient(130% 75% at 50% -12%,#2f3540 0%,#13171d 42%,#070b10 82%)}
+html[data-look=D][data-mood=calm] .sky[data-m=calm],html[data-look=D][data-mood=awake] .sky[data-m=awake],html[data-look=D][data-mood=out] .sky[data-m=out],html[data-look=D][data-mood=final] .sky[data-m=final],html[data-look=D][data-mood=over] .sky[data-m=over]{opacity:1}
+html[data-look=D] .card{border-radius:22px;-webkit-backdrop-filter:blur(18px) saturate(1.25);backdrop-filter:blur(18px) saturate(1.25)}
+html[data-look=D] .dlg,html[data-look=D] .sheet,html[data-look=D] .toast{background:rgba(14,19,27,.84);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+html[data-look=D] .pbar{background:rgba(7,11,16,.72);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+html[data-look=D] #rB,html[data-look=D] .verdict .big{font-weight:300;font-size:80px;letter-spacing:-.05em;font-variation-settings:"opsz" 96}
+html[data-look=D] .stamp,html[data-look=D] .mine .v{font-weight:300;letter-spacing:-.04em}
+html[data-look=D] .who h1,html[data-look=D] .logo{font-weight:700;letter-spacing:-.02em}
+html[data-look=D] .px .x{font-weight:400;font-size:30px;letter-spacing:-.03em}
+html[data-look=D] .read .rk,html[data-look=D] .verdict .now{font-size:14px}
+html[data-look=D] .side,html[data-look=D] .cta,html[data-look=D] .amt .row,html[data-look=D] .pbar>button,html[data-look=D] .pos .it{border-radius:16px}
+html[data-look=D] .chips button,html[data-look=D] .lchip,html[data-look=D] .wallet,html[data-look=D] .sig span{border-radius:999px}
+html[data-look=D] .side .n{font:700 17px/1.1 var(--f-head);letter-spacing:.01em}
+html[data-look=D] .cta{font:700 16px var(--f-body)}
+html[data-look=D] .rbar{height:8px;border-radius:4px}
+@media (max-width:900px){html[data-look=D] #rB,html[data-look=D] .verdict .big{font-size:60px} html[data-look=D] .card{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}} /* half the blur on phones: GPU */
+@media (prefers-reduced-transparency:reduce){html[data-look=D] .card{background:#0d1219;-webkit-backdrop-filter:none;backdrop-filter:none}}
+
+/* E. Arcade: degen energy. Rubik, halftone corners, every button has 4px of depth and presses down */
+html[data-look=E]{--page:#120d1d;--card:#1b1528;--raised:#261e38;--line:#30274a;--line2:#43385f;--text:#fbf8ff;--muted:#ab9fc4;--faint:#7c7096;
+  --hold:#3cf2a0;--hold-soft:rgba(60,242,160,.14);--hold-ink:#04241a;--brk:#ff6a2b;--brk-soft:rgba(255,106,43,.16);--brk-ink:#2e0c00;
+  --f-head:"Rubik",ui-sans-serif,sans-serif;--f-body:"Rubik",ui-sans-serif,sans-serif;--f-chart:"Rubik";--band:rgba(60,242,160,.07);--shade:rgba(255,255,255,.035);--dep:#0b0713;
+  background:radial-gradient(80% 50% at 50% -12%,#2c1b4f,#120d1d 72%) #120d1d}
+html[data-look=E] .fx{background:radial-gradient(circle,rgba(196,160,255,.42) 2px,transparent 2.6px) 0 0/16px 16px;
+  -webkit-mask-image:radial-gradient(circle at 0 0,#000 0,transparent 46%),radial-gradient(circle at 100% 100%,#000 0,transparent 46%);mask-image:radial-gradient(circle at 0 0,#000 0,transparent 46%),radial-gradient(circle at 100% 100%,#000 0,transparent 46%)}
+html[data-look=E] .card{border-radius:20px;border:2px solid var(--line2);box-shadow:0 6px 0 var(--dep)}
+html[data-look=E] #rB,html[data-look=E] .verdict .big,html[data-look=E] .stamp{font-weight:900;letter-spacing:-.02em}
+html[data-look=E] .logo,html[data-look=E] .who h1{font-weight:800}
+html[data-look=E] .side,html[data-look=E] .chips button,html[data-look=E] .dsq,html[data-look=E] .pbar>button,html[data-look=E] .cta{box-shadow:0 4px 0 var(--dep);transition:transform .1s var(--ease-out),box-shadow .1s var(--ease-out)}
+html[data-look=E] .side{border-radius:16px}
+html[data-look=E] .side.h[aria-pressed=true]:not(:disabled){box-shadow:0 4px 0 #0d7a50} html[data-look=E] .side.b[aria-pressed=true]:not(:disabled){box-shadow:0 4px 0 #9a3a10}
+html[data-look=E] .cta.h,html[data-look=E] .pbar .h{box-shadow:0 5px 0 #12a06a} html[data-look=E] .cta.b,html[data-look=E] .pbar .b{box-shadow:0 5px 0 #b8460f}
+html[data-look=E] .side:active:not(:disabled),html[data-look=E] .cta:active:not(:disabled),html[data-look=E] .chips button:active:not(:disabled),html[data-look=E] .pbar>button:active{transform:translateY(3px);box-shadow:0 1px 0 var(--dep)}
+html[data-look=E] .side .n{font:900 20px/1 var(--f-head);letter-spacing:.02em}
+html[data-look=E] .cta,html[data-look=E] .pbar .n{font:800 16px var(--f-head);letter-spacing:.04em;text-transform:uppercase;border-radius:16px}
+html[data-look=E] .pbar>button{border-radius:16px}
+html[data-look=E] .chips button,html[data-look=E] .lchip,html[data-look=E] .wallet,html[data-look=E] .sig span{border-radius:999px}
+html[data-look=E] .dsq{border-radius:12px}
+html[data-look=E] .rbar{height:14px;border-radius:7px}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important} .stamp{clip-path:none!important}}
+</style>
+
+<div class="wrap">
+  <div class="demo" aria-label="Prototype controls">
+    <span class="tagp" id="tagp">Prototype</span>
+    <span class="lab">View as</span>
+    <div class="seg" id="role">
+      <button data-v="trader" aria-pressed="true">Trader</button><button data-v="lp" aria-pressed="false">LP</button><button data-v="team" aria-pressed="false">Team</button>
+    </div>
+    <span class="sp"></span>
+    <select id="jump" aria-label="Jump to a moment"></select>
+    <button class="ctl" id="play" aria-label="Pause"><span class="ic" data-ic="pause"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg></span><span class="ic off" data-ic="play"><svg class="i" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z"/></svg></span></button>
+    <div class="seg" id="speed"><button data-v="1" aria-pressed="true">1×</button><button data-v="3" aria-pressed="false">3×</button></div>
+    <button class="ctl" id="restart">Restart</button>
+  </div>
+
+  <header>
+    <div class="logo"><i></i>Hold or Break</div>
+    <nav class="rail" id="rail" aria-label="Live launches"></nav>
+    <div class="wallet"><span class="dot"></span><span class="w">0x7a…e1 ·</span><span class="num v" id="bal">$1,000</span></div>
+  </header>
+
+  <div class="grid">
+    <div class="main">
+      <section class="card" aria-label="Today">
+        <div class="score">
+          <div class="who"><span class="tok" id="tokA">P</span><h1 id="title">PANGEA</h1><span class="phase" id="phase"></span></div>
+          <div class="verdict" id="vrow"><span class="now" id="nowlbl">If today ended now</span><span class="big h" id="verdict">HOLD</span></div>
+          <div class="read" id="read" hidden>
+            <div class="rk"><span><b class="num h" id="rH"></b> Hold</span><span>Break <b class="num b" id="rB"></b></span></div>
+            <div class="rbar" aria-hidden="true"><i class="h" id="rbH"></i><i class="b" id="rbB"></i></div>
+            <button class="rsrc num" id="rsrc"></button>
+          </div>
+          <div class="px"><div class="x num" id="px">+0%</div><div class="sub" id="pxsub">today</div></div>
+          <div class="sig" id="sig" hidden></div>
+          <div class="why" id="why"><span id="whyt"></span><button class="ibtn" id="ib" aria-label="The rules">i</button></div>
+        </div>
+        <div class="chead"><span class="ro" id="ro"></span><div class="seg" id="view"><button data-v="today" aria-pressed="true">Today</button><button data-v="week" aria-pressed="false">Week</button></div></div>
+        <div class="chartbox"><canvas id="cv" aria-label="Price against today's band"></canvas></div>
+        <div class="week">
+          <div class="wh"><b>Launch week</b><span class="lbl num" id="wsum"></span></div>
+          <div class="days" id="days"></div>
+          <div class="dtip" id="dtip"></div>
+        </div>
+      </section>
+
+      <section class="card feed" aria-label="Live">
+        <div class="feed-head"><h2>Live</h2><span class="lbl num" id="bettors"></span></div>
+        <ul id="feed"></ul>
+        <div class="more" id="feedmore"></div>
+      </section>
+    </div>
+
+    <aside class="card slip desk" id="slipDesk" aria-label="Your action"></aside>
+  </div>
+</div>
+
+<div class="pbar" id="pbar"></div>
+<div class="scrim" id="scrim"></div>
+<div class="card slip sheet" id="sheet" role="dialog" aria-label="Your action"></div>
+<div class="dlg" id="result" role="dialog" aria-label="Week result"></div>
+<div class="dlg" id="info" role="dialog" aria-label="How it works"></div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+const DATA = {"pump":{"ticker":"PANGEA","quote":"ETH","closes":[0.000164412399,0.000468141453,0.000477081431,0.000375679758,0.000949024605,0.00227997363,0.002076059715,0.002246164313,0.002059339917,0.00196117001,0.001799311925,0.001885648877,0.00166041073,0.001857230395,0.001869720904,0.001789609205,0.001385413466,0.001465771243,0.001521276068,0.001569154464,0.001186749448,0.00108331053,0.001292483071,0.001658597791,0.001503829817,0.001607494393,0.001348074837,0.001668151507,0.001403699791,0.001528962111,0.001403088832,0.001261469184,0.00110977203,0.000996388281,0.00095377036,0.001230651902,0.001259930897,0.001288698606,0.001083958707,0.001188547794,0.00105848942,0.000978196201,0.001111245289,0.001091327574,0.001272482729,0.001295867758,0.00124722922,0.001104497677,0.001102783434,0.001068401759,0.001123611968,0.000760141077,0.000617949303,0.00055472012,0.000384155672,0.000524956781,0.000562163139,0.000569611986,0.0005730367,0.0006210621,0.000640655692,0.000613947093,0.000569451532,0.000572346084,0.000575792828,0.000814615195,0.000816620362,0.00090501237,0.001117819016,0.001121389445,0.000940061959,0.000872162662,0.000901022413,0.001108254485,0.001403433064,0.001213360701,0.001228022345,0.001238514318,0.001706860085,0.001621432171,0.002217448391,0.002083414765,0.001913967022,0.00196045647,0.001885716666,0.0018647098,0.001748914804,0.001720998339,0.001751718777,0.001749645086,0.001851615076,0.001878538761,0.002141553149,0.002178485166,0.002101103489,0.00221273709,0.002392090854,0.001993040214,0.002051605912,0.002276918169,0.002815836682,0.00266231749,0.002289723011,0.002218186385,0.002510565536,0.002440120061,0.002138678493,0.002050770197,0.002113101347,0.002108612529,0.002112376808,0.002014384025,0.002300034752,0.002347267214,0.002571469696,0.00264544668,0.002589463811,0.002361664857,0.002135935945,0.001996348079,0.002156031845,0.002051962736,0.002043873459,0.002086001569,0.002011845646,0.001926896288,0.001684952028,0.001737356471,0.001712564867,0.001761735108,0.001857615803,0.001807527134,0.001884027833,0.001932749857,0.001831604999,0.001824382369,0.001750484037,0.001680948082,0.001669321116,0.001698168854,0.00156553067,0.001484787831,0.001456026495,0.001458707441,0.001616359175,0.001663003938,0.001589929512,0.001691347566,0.001838243262,0.001895322104,0.001910306113,0.002003932677,0.002000606062,0.002105093968,0.002473737284,0.002553937181,0.00245859236,0.002323217164,0.002323417539,0.002301327278,0.002247617755,0.002194565581,0.00219020089,0.002313092343,0.002377231578,0.002302212543,0.00221432418,0.002148770512,0.002028841728],"vols":[141927.91,262666.1,92722.03,43960.59,243536.58,495628.4,511665.08,128464.05,85244.46,74396.56,27931.47,25929.17,10682.22,14693.91,16751.92,16270.06,23510.41,18011.74,5183.05,12818.19,24252.71,25848.69,23307.83,38353.02,37418.86,63817.49,14915.26,61583.05,24268.15,12303.44,10246.81,8461.82,21435.49,8238.28,8797.38,27319.87,15541.14,3663.82,12414.62,5850.81,13325.11,13222.67,7809.17,5694.81,25223.21,5455.49,6134.37,4538.43,7791.94,3702.83,7431.04,56651.69,19048.75,9149.9,12329.96,30390.1,6730.23,4279.1,6518.8,14817.56,4272.93,3751.11,2785.62,885.49,2187.06,13457.43,7539.21,16078.08,40279.78,14208.67,15991.99,12900.72,9227.34,8986.26,69914.49,24195.33,9501.92,2759.7,24638.86,32164.08,69150.68,51306.86,35914.05,12959.78,6589.75,371.84,2282.13,1397.47,2433.2,1099.51,5284.51,3054.75,17588.16,54980.15,33967.02,7580.8,27677.47,42790.42,19749.87,30117.33,77840.57,30834.89,10303.97,5318.64,9280.03,10108.83,18484.66,3844.36,2066.46,3362.77,1210.97,8936.4,16486.11,6356.39,35889.19,47223.18,4762.92,10329.07,15819.1,22450.22,13457.06,12277.62,17756.91,51702.27,1971.27,2982.51,15323.11,21097.17,657.43,2653.49,2054.41,1668.2,2940.11,3598.05,15280.7,194.77,1837.19,2648.5,3430.77,2373.96,3833.64,5095.25,12683.55,4592.02,11539.99,3894.94,10758.66,5475.31,6346.9,16828.85,4868.44,15285.04,14504.5,3248.49,20411.26,18093.01,3012.27,4300.37,10.15,1379.53,1127.83,1133.94,4468.49,2534.03,4995.11,8621.48,3139.83,1986.69,2887.0],"fTotal":0.1,"seed":7,"created":"2026-10-21","pool":"0xfd3272623e21c9ef661119d582b4c13ec4a0243e6f7bc13452fe57bee9304a59"},"close":{"ticker":"AXIS","quote":"USDC","closes":[0.279354663788,0.272973700372,0.281331006765,0.276515027344,0.273323703222,0.268434737659,0.273404932562,0.276657744782,0.282825964962,0.279358299542,0.276751615522,0.269649748768,0.267457462446,0.263239503083,0.251800088371,0.256064128776,0.259645228842,0.257283179512,0.258821297708,0.256026028027,0.273595276884,0.324441341789,0.36023219266,0.342829151364,0.334955970212,0.323013182355,0.332198868595,0.329204307819,0.313082445383,0.290927071137,0.293441662096,0.269439940932,0.258927052167,0.255451632443,0.269003742348,0.27101144929,0.271590892451,0.264777386182,0.262975471842,0.273944164809,0.27020405472,0.278458445878,0.276514748156,0.282418777839,0.292589207784,0.283785325638,0.25671471585,0.243933571553,0.245141219032,0.255466308251,0.252477312301,0.24424577382,0.247727402828,0.244071087098,0.255507914444,0.254008716833,0.251229149712,0.266983077342,0.265857391864,0.293053961728,0.259063600156,0.259682115443,0.257604220283,0.259450623804,0.261258649201,0.26351800861,0.258967460398,0.259912844366,0.29381935362,0.276019682325,0.28546412401,0.285971616185,0.26448715499,0.276235518323,0.27934020134,0.252077762964,0.258374817478,0.256746107364,0.263343858289,0.264649077542,0.2597312018,0.254406609357,0.260930176149,0.260672257451,0.260999572622,0.259231477103,0.259843070321,0.261462546417,0.263434358254,0.262842766309,0.26724706567,0.267081420773,0.265874869757,0.263629177662,0.255691256676,0.251991031423,0.252848063237,0.262342488108,0.269695120465,0.267770643739,0.263526717232,0.257736693605,0.256544083109,0.254515711577,0.255673718781,0.255721971559,0.255861813525,0.255137567589,0.257309719102,0.260121561258,0.259929105308,0.255422781555,0.2559615813,0.257188539858,0.255739818928,0.259831921696,0.261593923096,0.24319911386,0.229127316795,0.222741097406,0.223761664595,0.226393414885,0.225207850179,0.223013023055,0.223872160366,0.222758720657,0.222690835393,0.22598488798,0.215003406778,0.219313319989,0.213760783823,0.216293987016,0.202748175162,0.186741805565,0.185654316672,0.171600260583,0.169173274014,0.171488782804,0.174496615208,0.182687157773,0.18452404237,0.181340022848,0.169502048563,0.16018403003,0.153263466824,0.150073880541,0.147111770312,0.142997119294,0.143657688475,0.141433121641,0.138558377409,0.134502278403,0.136957525193,0.142288356195,0.147326299285,0.141009244013,0.144905843969,0.144544933671,0.142282948829,0.144092190887,0.143335118404,0.147710136671,0.138885563949,0.14140468066,0.140350648829,0.142253912489,0.14688793414,0.129083305076,0.131534961535],"vols":[234742.04,85377.33,233603.38,650675.17,1181944.36,1492287.22,1625728.52,969259.17,2129492.01,2709038.88,4247739.97,4993466.85,313075.73,35039.64,33009.47,23280.82,23704.12,11803.16,20806.35,11147.74,28013.51,149772.07,423471.67,440319.13,234477.64,182081.56,49994.18,112531.6,247339.09,566308.71,95209.02,106278.63,187322.53,192083.49,125175.8,78024.21,65655.57,36961.91,33963.58,52666.81,125539.44,19526.12,23010.34,25378.5,18838.75,34702.85,82193.35,70695.11,53264.98,7047.97,4302.75,17214.11,10652.83,7256.12,41047.14,113247.33,74873.51,109157.69,127798.11,141560.77,132438.96,114534.66,104055.37,73972.12,67378.75,93492.62,80704.38,63108.81,144202.17,144052.49,316354.69,157431.25,561390.36,237309.54,93039.86,709955.44,117532.69,86497.52,171833.4,158428.31,171447.79,158253.06,187249.28,708509.91,480320.48,560204.12,408017.16,466164.6,436472.83,469134.06,429005.58,397637.12,459974.48,329396.57,284283.46,342191.18,270936.82,440133.49,271199.48,201289.91,230086.36,291932.47,172120.43,264569.75,485586.72,383027.32,575182.9,433324.59,118056.37,137619.66,133457.04,74725.76,87625.63,66805.29,24755.31,42092.96,99366.78,186167.13,470866.82,486838.9,372615.36,66015.69,122409.42,217242.89,337753.33,571475.92,145842.97,110597.12,550207.96,1460272.28,632921.71,723736.17,1601939.39,1316359.69,875639.71,790921.38,448594.73,164528.6,93157.04,37709.75,35403.91,83964.03,117067.75,355027.0,545144.48,1427728.83,1442842.63,2262197.03,2479144.28,2918260.47,3953097.29,8133688.64,1200323.78,1006811.93,131827.95,112863.1,52136.54,32485.5,21815.51,21540.36,33815.32,29917.74,56242.24,61726.83,23967.6,22086.27,71078.19,52574.59,64922.44],"fTotal":0.1,"seed":11,"created":"2026-10-23","pool":"0xe1bfc5ada1125718b53b2affc638ba9981f6070f"},"calm":{"ticker":"vAPI","quote":"ETH","closes":[0.050883391796,0.075493670803,0.075112800798,0.100884416516,0.094945051383,0.115799947897,0.137058807727,0.115596088354,0.101406126082,0.090878547283,0.088883217305,0.08609432016,0.083527359798,0.088471674278,0.114226595118,0.126895400072,0.13605899081,0.091368915116,0.091788502471,0.094058112996,0.093782344127,0.094524651122,0.093991176801,0.094625773969,0.098289524388,0.100779246252,0.082189011497,0.087369849823,0.094140436645,0.092514400249,0.091305515103,0.079667186255,0.079273243099,0.071965027777,0.070571861277,0.068600982185,0.067516701942,0.065505702491,0.065506440376,0.068977435676,0.064952892849,0.072572423804,0.074248142208,0.072765210318,0.072087806943,0.07223128714,0.072392795544,0.072461678943,0.079451489967,0.082089460194,0.080270966128,0.079999108659,0.079005464674,0.077320402169,0.079316611517,0.079362395905,0.080052040295,0.084439680366,0.080480388531,0.08090667409,0.082068869398,0.079127077646,0.080665333444,0.083307791625,0.083901504982,0.085119582102,0.081724898346,0.0778057055,0.078170785447,0.082783739486,0.086825660718,0.087445520718,0.084788518054,0.084932749994,0.084338719408,0.083414404298,0.078725391984,0.079594694566,0.079945424504,0.08053626286,0.082008499757,0.08373330947,0.085001899892,0.083985402172,0.084525529553,0.084322825893,0.082285435721,0.0819142428,0.082316434366,0.081628489293,0.082848731298,0.082692624029,0.081696919218,0.081610887072,0.081665185583,0.081995667657,0.083819519471,0.077493582801,0.077126650859,0.077774093627,0.077654316093,0.078271583617,0.079163794849,0.07780097598,0.076746244699,0.075686187768,0.066796777945,0.064441088191,0.064545274916,0.067613493467,0.067935049304,0.067903101967,0.067488318865,0.067586373717,0.067416977043,0.067234994629,0.06716771877,0.067610744796,0.069418080369,0.069345869238,0.069423560502,0.071348017631,0.061138866185,0.057968219895,0.058157339708,0.060624365033,0.060911478941,0.061345836079,0.064648994247,0.064599716075,0.064630981558,0.068809967557,0.06902927261,0.069018052363,0.069108490209,0.068262341202,0.069457308515,0.069130907257,0.069166682513,0.070138867243,0.070605649511,0.070490811678,0.070712297496,0.070535994665,0.070802079193,0.070646589317,0.067672640726,0.067597325053,0.067281368767,0.067016477376,0.067099618357,0.065664174872,0.066702229408,0.065875888086,0.065768088396,0.06600612831,0.066252876595,0.066967640957,0.070620116313,0.071107575084,0.071358615276,0.066396345037,0.0666468773,0.066608091178,0.066402191344,0.06670165283,0.066261135511,0.066226654077,0.066594563282],"vols":[526413.03,404224.69,86314.77,125136.4,100623.13,52399.01,132267.51,54532.94,123722.24,27938.81,74979.98,55778.15,12465.79,18555.65,112971.22,47422.79,13858.25,58676.82,10066.81,5602.72,1315.12,1576.7,1781.8,3012.84,22825.11,4437.89,63186.38,16174.15,18529.13,2433.69,9400.77,31368.95,11147.5,26779.69,16678.9,11912.03,17299.15,14850.29,3355.31,49256.54,9986.45,12480.01,2775.83,3232.25,973.4,933.96,649.23,691.48,10851.41,5533.73,3050.19,11317.03,701.75,2586.74,4771.28,2205.98,823.19,7795.51,5309.04,1621.22,1981.06,6129.58,2844.19,3831.76,2395.8,1855.44,5846.03,5200.77,1176.47,5817.95,5919.91,1198.1,3852.31,674.0,958.18,2076.69,10481.3,6063.35,633.05,749.93,5432.73,2923.04,1117.53,15541.71,1091.29,1288.3,3521.41,684.23,849.81,20841.53,2269.03,632.34,2104.69,629.56,632.62,1305.24,3018.02,11787.66,1422.63,658.16,957.83,1736.1,1935.38,21170.94,54485.54,1489.8,35041.95,11096.94,1303.05,4895.13,852.52,713.57,2818.6,1033.04,1019.89,863.65,692.5,1283.92,3154.25,635.91,914.88,3252.13,15435.39,24034.06,2463.45,4521.68,1121.56,1139.94,5734.43,948.19,665.92,6127.2,609.56,652.65,966.5,1934.74,2870.19,1524.4,776.97,1632.0,694.78,635.36,676.72,620.15,773.01,653.54,4474.48,594.64,1264.77,1135.2,768.35,2668.83,3290.62,1261.73,1213.02,865.1,714.71,2122.7,5924.64,997.18,621.42,7705.14,751.01,625.97,624.45,710.54,629.74,622.3,934.96],"fTotal":0.0387,"seed":3,"created":"2026-08-31","pool":"0x05da2eb0bd58cb74ce0a0c4c93200a2e96778075fbe611b46967a334986c5671"}};
+/* The Read table, from backtest/read_table.py: 252 days of 36 real Base launches under the v6 rules.
+   Key "window|yesterday|awake" -> [days that broke, days]. Window 0 = 00-06, 1 = 06-12, 2 = 12-18. "window|out" = outside the band then. */
+const READ = {"0|launch|1":[6,10],"0|launch|0":[10,36],"0|broke|1":[21,33],"0|broke|0":[24,40],"0|held|1":[9,20],"0|held|0":[11,176],"0|out":[31,37],"1|launch|1":[2,5],"1|launch|0":[0,22],"1|broke|1":[16,30],"1|broke|0":[1,4],"1|held|1":[8,52],"1|held|0":[0,149],"1|out":[40,49],"2|launch|1":[1,8],"2|launch|0":[0,22],"2|broke|1":[10,25],"2|broke|0":[0,2],"2|held|1":[4,81],"2|held|0":[0,112],"2|out":[42,48]};
+/* ---------- looks (design/DESIGN-v6-look.md): ?look=A..E sets the theme and loads its fonts ---------- */
+const QP=new URLSearchParams(location.search);
+const LOOK_FONTS={A:'Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700',B:'IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700',
+  C:'Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600;700',D:'Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Manrope:wght@400;500;600;700;800',E:'Rubik:wght@400;500;600;700;800;900'};
+(function applyLook(){const k=(QP.get('look')||'D').toUpperCase();if(!LOOK_FONTS[k])return; // D (Forecast) picked 28 Nov; ?look=N = the old lookdocument.documentElement.dataset.look=k;
+  const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+LOOK_FONTS[k]+'&display=swap';document.head.appendChild(l);
+  const fx=document.createElement('div');fx.className='fx';document.body.prepend(fx);
+  if(k==='D')for(const m of['calm','awake','out','final','over']){const d=document.createElement('div');d.className='sky';d.dataset.m=m;document.body.prepend(d)}
+  document.fonts&&document.fonts.ready.then(()=>{try{drawChart()}catch(e){}});})();
+let CH=null; // chain mode (served by demo/serve.mjs): the real contracts on a local chain. null = the offline replay
+/* ---------- constants (each with a source or marked placeholder) ---------- */
+const DAY=24, BETS_CLOSE=18, H_END=168;     // rules v6: bets close 18:00, the day settles on the average of 18:00-24:00
+const DAY1_FEE=0.02, FLOOR_FEE=0.005;       // rules v6: day 1 band uses 2%; later days use yesterday's fee yield, floor 0.5% (~ ±20%)
+const TEAM_DAY=5000;                        // placeholder: the team's Hold money per day ($35k for the week)
+const LP_CUT=0.30;                          // rules v6: the losing side pays 30% to LPs, 70% to winners
+let POOL_LIQ=400000;                        // placeholder pool size (chain mode: the pool's real value, read live)
+const BREAK_CAP=10000;                      // placeholder: total Break bets per day, kept below the cost of pushing the price
+const HOURS_PER_SEC={1:3,3:9};              // replay speed: a day in 8 s at 1x
+const lockSVG='<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+const checkSVG='<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+
+/* ---------- maths ---------- */
+function band(f){ f=Math.min(Math.max(f,0.0001),0.95); const a=1-f, s=Math.sqrt(1-a*a); return [((1-s)/a)**2, ((1+s)/a)**2]; }
+const fmt$=v=>{const a=Math.abs(v);return (v<0?'−':'')+'$'+(a>=1e5?Math.round(a/1e3)+'k':a>=1e4?(a/1e3).toFixed(1)+'k':a<10&&a>0&&Math.round(a*100)%100?a.toFixed(2):Math.round(a).toLocaleString('en-US'))};
+const pct=m=>{const p=(m-1)*100,a=Math.abs(p);if(a<0.05)return '0%';return (p>=0?'+':'−')+a.toFixed(a<9.95?1:0)+'%'};
+const clock=h=>{h=((h%DAY)+DAY)%DAY;return String(Math.floor(h)).padStart(2,'0')+':'+String(Math.floor((h*60)%60/10)*10).padStart(2,'0')};
+const left=h=>{h=Math.max(0,h);const hh=Math.floor(h),mm=Math.floor((h*60)%60);return hh?`${hh}h ${String(mm).padStart(2,'0')}m`:`${mm}m`};
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+const dayOf=t=>Math.min(6,Math.floor(Math.max(0,t)/DAY));
+
+/* ---------- scenarios from real data ---------- */
+const SC={};
+for(const k in DATA){const d=DATA[k],p0=d.closes[0];const cum=[];let s=0;for(const v of d.vols){s+=v;cum.push(s)}SC[k]={...d,ratio:d.closes.map(c=>c/p0),cum,tot:s||1}}
+function priceAt(sc,t){if(CH)return CH.price(t);t=Math.max(0,Math.min(H_END,t));const r=sc.ratio;const i=Math.min(Math.floor(t),r.length-1),j=Math.min(i+1,r.length-1),u=t-Math.floor(t);return r[i]*(1-u)+r[j]*u}
+function feeAt(sc,t){const i=Math.max(0,Math.min(Math.floor(t),sc.cum.length-1));return sc.fTotal*sc.cum[i]/sc.tot}
+const dayFee=(sc,d)=>feeAt(sc,(d+1)*DAY)-feeAt(sc,d*DAY);
+const open=(sc,d)=>CH&&CH.days[d]?CH.openR(d):priceAt(sc,d*DAY);
+function bandOf(sc,d){if(CH&&CH.days[d]){const w=CH.days[d].hw;return[1.0001**-w,1.0001**w]}return band(d===0?DAY1_FEE:Math.max(FLOOR_FEE,dayFee(sc,d-1)))}
+const moveAt=(sc,t,d=dayOf(t))=>priceAt(sc,t)/open(sc,d);
+function avgWin(sc,d,t){ // geometric average of the day's move over 18:00..min(t,24:00)
+  if(CH){const v=CH.avg(d,t);if(v!==undefined)return v}
+  const a=d*DAY+BETS_CLOSE,b=Math.min(t,(d+1)*DAY);if(b<=a)return null;let s=0,n=0;for(let h=a;h<=b+1e-9;h+=0.25){s+=Math.log(moveAt(sc,h,d));n++}return Math.exp(s/n)}
+
+/* ---------- the Read: what a trader can see now, and how often days like that broke ---------- */
+function brokeOn(s,d){if(CH){const x=CH.settled[d];if(x)return x.broke;const [lo,hi]=bandOf(s,d),a=avgWin(s,d,(d+1)*DAY);return a!=null&&!(a>=lo&&a<=hi)}s._br=s._br||[];if(s._br[d]==null){const [lo,hi]=bandOf(s,d),a=avgWin(s,d,(d+1)*DAY);s._br[d]=!(a>=lo&&a<=hi)}return s._br[d]}
+const WHEN=['First 6 hours','Mid-day','Afternoon'];
+function readAt(s,t){
+  const d=dayOf(t),h=t-d*DAY;if(t>=H_END||h>=BETS_CLOSE)return null;
+  const [lo,hi]=bandOf(s,d),m=moveAt(s,t,d),llo=Math.log(lo),lhi=Math.log(hi),now=Math.log(m),w=Math.min(2,Math.floor(h/6));
+  if(m<lo||m>hi){const [b,n]=READ[w+'|out'];return{p:(b+.5)/(n+1),b,n,out:true,awake:true,chips:[['Outside the band',1],[WHEN[w],w===0]]}}
+  const y=d===0?'launch':brokeOn(s,d-1)?'broke':'held';
+  let sw=0;for(let k=d*DAY;k<d*DAY+Math.floor(h);k++)sw+=Math.abs(Math.log(s.ratio[k+1]/s.ratio[k]));sw/=(lhi-llo);
+  const edge=Math.max(now/lhi,now/llo),awake=edge>=.5||sw>=.25;           // same two tests as read_table.py
+  let [b,n]=READ[`${w}|${y}|${+awake}`],pooled=false;
+  if(n<8){b=0;n=0;for(const yy of['launch','broke','held']){const c=READ[`${w}|${yy}|${+awake}`];b+=c[0];n+=c[1]}pooled=true}  // thin cell: pool across yesterday
+  return{p:(b+.5)/(n+1),b,n,pooled,awake,chips:[[y==='launch'?'Launch day':y==='broke'?'Yesterday broke':'Yesterday held',y!=='held'],[edge>=.5?'Near the edge':sw>=.25?'Swinging':'Calm',awake],[WHEN[w],w===0]]};
+}
+const pc=p=>p<.005?'<1%':p>.995?'>99%':Math.round(p*100)+'%';
+const fairX=p=>{const v=1/Math.max(p,1e-6);return v>99?'99×+':v<10?v.toFixed(2)+'×':Math.round(v)+'×'};
+const GOOD=1.15;  // "good price" when a side pays 15% over its fair payout: a margin for a small sample
+
+/* ---------- scripted crowd: bets only while inside the band and before 18:00, Break-leaning near the edge ---------- */
+const NAMES=["kai.eth","mira","0xd3…9f","degenjoe","lena.base","0x41…c2","tomo","vex","nadia.eth","0xbe…07","ronin","juno","pixel","0x9a…13","sato","ivy.eth"];
+function crowd(sc){ // bots bet on value: each compares (pays x chance) for both sides from the Read, and mostly takes the better one
+  const R=rng(sc.seed),ev=[];
+  for(let d=0;d<7;d++){let H=TEAM_DAY,B=0;
+    for(let h=d*DAY+0.25;h<d*DAY+BETS_CLOSE;h+=0.25){
+      const r=readAt(sc,h);if(!r||r.out)continue;
+      if(R()<(r.awake?0.26:0.1)){let amt=Math.round(Math.exp(3+R()*3.4)/10)*10+10;if(R()<0.04)amt=800+Math.round(R()*20)*100;
+        const qB=1+(1-LP_CUT)*H/(B+amt),qH=1+(1-LP_CUT)*B/(H+amt),isB=R()<(qB*r.p>qH*(1-r.p)?0.8:0.2);
+        if(isB&&B+amt>BREAK_CAP)continue;if(isB)B+=amt;else H+=amt;ev.push({t:h,kind:'bet',day:d,side:isB?'break':'hold',amt,who:NAMES[Math.floor(R()*NAMES.length)]})}
+    }
+    if(R()<0.6)ev.push({t:d*DAY+2+R()*14,kind:'lp',day:d,amt:Math.round(2+R()*18)*1000,who:NAMES[Math.floor(R()*NAMES.length)]});
+  }
+  return ev.sort((a,b)=>a.t-b.t);
+}
+function marks(sc){ // real events from the path: leaving and re-entering today's band, bets closing, the day settling
+  const m=[];
+  for(let d=0;d<7;d++){const [lo,hi]=bandOf(sc,d);let ins=true;
+    m.push({t:d*DAY,kind:'open',day:d,txt:`Day ${d+1} opens. Band ${pct(lo)} to ${pct(hi)}`});
+    for(let h=d*DAY+0.25;h<d*DAY+BETS_CLOSE;h+=0.25){const mv=moveAt(sc,h,d),i=mv>=lo&&mv<=hi;
+      if(i!==ins){m.push({t:h,kind:i?'in':'out',day:d,txt:i?`Back inside at ${pct(mv)}. Bets open again`:`Price left the band at ${pct(mv)}. Bets paused`});ins=i}}
+    m.push({t:d*DAY+BETS_CLOSE,kind:'close',day:d,txt:`Bets closed. The last 6 hours decide day ${d+1}`});
+  }
+  return m;
+}
+for(const k in SC){SC[k].ev=crowd(SC[k]);SC[k].marks=marks(SC[k])}
+
+/* ---------- state ---------- */
+const S={sc:Object.keys(SC)[0],t:0,playing:true,speed:1,role:'trader',side:'break',amt:50,lpAmt:1000,mine:[],lps:[],bal:1000,res:[],shown:new Set(),ended:false,sheet:false,hover:null,yl:null,view:'today',tip:null,justBet:0};
+const sc=()=>SC[S.sc];
+function pots(d,t){if(CH)return CH.pots(d,t);let H=TEAM_DAY,B=0,n=new Set();for(const e of sc().ev){if(e.t>t)break;if(e.kind==='bet'&&e.day===d){if(e.side==='hold')H+=e.amt;else B+=e.amt;n.add(e.who)}}
+  for(const b of S.mine)if(b.day===d&&b.t<=t){if(b.side==='hold')H+=b.amt;else B+=b.amt;n.add('you')}return{H,B,n:n.size}}
+function myLiq(d){return S.lps.filter(l=>l.t<=(CH?(d+1)*DAY:d*DAY)+1e-9).reduce((a,l)=>a+l.amt,0)}    // liquidity in at the day's start earns that day
+function day(d,t){ // the day's state at time t: verdict if it ended now, pots, payouts
+  const s=sc(),[lo,hi]=bandOf(s,d),tt=Math.min(t,(d+1)*DAY),spot=moveAt(s,tt,d),avg=avgWin(s,d,tt),m=avg??spot;
+  const win=(m>=lo&&m<=hi)?'hold':'break',P=pots(d,tt),Lose=win==='hold'?P.B:P.H,Win=win==='hold'?P.H:P.B;
+  const lpTotal=LP_CUT*Lose,multWin=Win>0?1+(1-LP_CUT)*Lose/Win:1;
+  return{d,lo,hi,spot,avg,m,win,P,lpTotal,multWin,inside:spot>=lo&&spot<=hi};
+}
+function quote(side,amt,t){const d=dayOf(t),P=pots(d,t);return side==='break'?1+(1-LP_CUT)*P.H/(P.B+amt):1+(1-LP_CUT)*P.B/(P.H+amt)}
+function state(t){const h=t-dayOf(t)*DAY;if(S.ended)return'over';if(h>=BETS_CLOSE)return'closed';if(CH)return CH.inside?'open':'paused';return day(dayOf(t),t).inside?'open':'paused'}
+function settleDay(d,quiet){
+  if(S.res[d])return;const o=day(d,(d+1)*DAY);let mine=0,staked=0;
+  if(CH){const x=CH.settled[d];o.win=x.broke?'break':'hold';o.lpTotal=x.toLPs;const W=x.broke?x.brk:x.hold,L=x.broke?x.hold:x.brk;o.multWin=W>0?1+(L-x.toLPs)/W:1;o.m=CH.avgR(d)}
+  const mult=o.multWin;
+  for(const b of S.mine)if(b.day===d){staked+=b.amt;if(b.side===o.win)mine+=b.amt*mult}
+  if(CH)mine=CH.claimable[d]||0;
+  const liq=myLiq(d),lpMine=liq?o.lpTotal*liq/(POOL_LIQ+liq):0,feeMine=liq*dayFee(sc(),d);
+  const team=o.win==='hold'?(TEAM_DAY/o.P.H)*(1-LP_CUT)*o.P.B:-TEAM_DAY;
+  S.res[d]={...o,mine,staked,lpMine,feeMine,team};if(!CH)S.bal+=mine+lpMine;
+  if(!quiet){bumpBal();const s=sc();
+    const you=staked||lpMine?` You ${mine+lpMine-staked>=0?'got':'lost'} <b>${fmt$(Math.abs(mine+lpMine-staked))}</b>.`:'';
+    toast(`Day ${d+1} ${o.win==='hold'?'held':'broke'} at ${pct(o.m)}.${you}`,o.win==='hold'?'var(--hold)':'var(--brk)');
+    S.land=d;$('verdict').classList.remove('wipe');void $('verdict').offsetWidth;$('verdict').classList.add('wipe');}
+}
+
+/* ---------- elements ---------- */
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+function bumpBal(){const b=$('bal');b.textContent=fmt$(S.bal);b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump')}
+function toast(msg,color,key,act,ms){if(key){if(S.shown.has(key))return;S.shown.add(key)}
+  const el=document.createElement('div');el.className='toast';el.innerHTML=`<span class="k" style="background:${color}"></span><span>${msg}</span>${act?`<button class="act">${act.label}</button>`:''}<button aria-label="Close">×</button>`;
+  el.querySelector('button[aria-label]').onclick=()=>el.remove();if(act)el.querySelector('.act').onclick=e=>{el.remove();act.fn(e)};$('toasts').prepend(el);setTimeout(()=>el.remove(),ms||5200);
+  while($('toasts').children.length>2)$('toasts').lastChild.remove();}
+
+/* ---------- rail ---------- */
+function renderRail(){ // launches ranked by how awake they are (Break % from the Read); the order animates (FLIP) when it changes
+  const rail=$('rail'),rows=Object.entries(SC).map(([k,s])=>{const t=Math.min(S.t,H_END-0.01),d=dayOf(t),[lo,hi]=bandOf(s,d),m=moveAt(s,t,d),ins=m>=lo&&m<=hi,r=readAt(s,t);
+    const v=r?`<span class="v num ${r.out?'b':r.p>=.3?'a':'h'}">BREAK ${pc(r.p)}</span>`:`<span class="v ${ins?'h':'b'}">${ins?'HOLD':'BREAK'}</span>`;
+    return{k,open:!!(r&&!r.out),score:r?r.p:ins?.05:.9,html:`<b>${s.ticker}</b><span class="x num">D${d+1} ${pct(m)}</span>${v}`}});
+  if(!S.ended)rows.sort((a,b)=>b.score-a.score);
+  if(rail.children.length!==rows.length){rail.innerHTML=rows.map(r=>`<button class="lchip" data-k="${r.k}"></button>`).join('');
+    rail.querySelectorAll('.lchip').forEach(b=>b.onclick=()=>{if(b.dataset.k!==S.sc){const t=S.ended?null:S.t,pl=S.playing;S.sc=b.dataset.k;restart(t??openCase());if(t!=null)setPlay(pl)}})}
+  const byK={};[...rail.children].forEach(c=>byK[c.dataset.k]=c);
+  rows.forEach(r=>{const c=byK[r.k];if(c._h!==r.html){c.innerHTML=r.html;c._h=r.html}c.setAttribute('aria-current',r.k===S.sc)});
+  if(rows.map(r=>r.k).join()!==[...rail.children].map(c=>c.dataset.k).join()){
+    const first={};rows.forEach(r=>first[r.k]=byK[r.k].getBoundingClientRect().left);rows.forEach(r=>rail.appendChild(byK[r.k]));
+    rows.forEach(r=>{const c=byK[r.k],dx=first[r.k]-c.getBoundingClientRect().left;if(!dx)return;c.style.transition='none';c.style.transform=`translateX(${dx}px)`;
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{c.style.transition='transform .3s var(--ease-io)';c.style.transform='';setTimeout(()=>{c.style.transition=''},320)}))})}
+  const cur=byK[S.sc];if(cur&&cur._seen!==S.sc+rows.map(r=>r.k).join()){cur._seen=S.sc+rows.map(r=>r.k).join();const l=cur.offsetLeft-rail.offsetLeft,rgt=l+cur.offsetWidth;
+    if(l<rail.scrollLeft||rgt>rail.scrollLeft+rail.clientWidth)rail.scrollTo({left:Math.max(0,l-8),behavior:'smooth'})}
+  // B. a quiet launch points to an awake one (a toast, once per launch per day)
+  const best=rows.find(r=>r.k!==S.sc&&r.open),rm=readAt(sc(),S.t);
+  if(rm&&!rm.out&&rm.p<.05&&best&&best.score>=.3)toast(`Quiet day on ${sc().ticker}. ${SC[best.k].ticker} is awake: Break ${pc(best.score)}.`,'var(--text)',`quiet-${S.sc}-${dayOf(S.t)}`,{label:'Go',fn:()=>{const t=S.t,pl=S.playing;S.sc=best.k;restart(t);setPlay(pl)}},7000);
+}
+
+/* ---------- score strip ---------- */
+function renderScore(){
+  const s=sc(),d=dayOf(S.t),o=day(d,S.t),st=state(S.t),h=S.t-d*DAY;
+  $('title').textContent=s.ticker;$('tokA').textContent=s.ticker[0];
+  {const rr=S.ended||st!=='open'?null:readAt(s,S.t),mood=S.ended?'over':st==='paused'?'out':st==='closed'?'final':rr&&rr.p>=.3?'awake':'calm';if(document.documentElement.dataset.mood!==mood)document.documentElement.dataset.mood=mood}
+  const v=$('verdict');
+  if(S.ended){const br=S.res.filter(r=>r&&r.win==='break').length;$('nowlbl').textContent='Week over';v.textContent=`${7-br} held · ${br} broke`;v.className='big';v.style.fontSize='28px'}
+  else{v.style.fontSize='';$('nowlbl').textContent='If today ended now';v.textContent=o.win==='hold'?'HOLD':'BREAK';v.className='big '+(o.win==='hold'?'h':'b')+(v.classList.contains('wipe')?' wipe':'')}
+  $('px').textContent=S.ended?pct(priceAt(s,H_END)):pct(o.spot);$('pxsub').textContent=S.ended?'since launch':'today';
+  const ph=$('phase');ph.className='phase'+(st==='paused'?' paused':'');
+  ph.innerHTML=S.ended?'Day 7 of 7 · settled':st==='open'?`<span class="dot"></span>Day ${d+1} of 7 · bets close in ${left(BETS_CLOSE-h)}`:st==='paused'?`${lockSVG}Day ${d+1} · bets paused, price is outside the band`:`<span class="dot"></span>Day ${d+1} · final 6 hours · settles in ${left(DAY-h)}`;
+  let why;
+  if(S.ended) why=`Bets paid this pool's LPs <b>${fmt$(S.res.reduce((a,r)=>a+(r?r.lpTotal:0),0))}</b> this week`;
+  else if(o.avg!=null) why=`Average since 18:00: <b>${pct(o.avg)}</b>. Break needs it outside <b>${pct(o.lo)}</b> to <b>${pct(o.hi)}</b>.`;
+  else if(o.inside) why=`Breaks above <b>${pct(o.hi)}</b> or below <b>${pct(o.lo)}</b>`;
+  else why=`Break needs it to stay out here from 18:00 to 24:00.`;
+  const wt=why.replace(/\.$/,'');if(wt!==renderScore.w){renderScore.w=wt;$('whyt').innerHTML=wt}
+  renderRead();
+}
+function renderRead(){
+  const r=S.ended?null:readAt(sc(),S.t);$('vrow').hidden=!!r;$('read').hidden=!r;$('sig').hidden=!r;if(!r){renderRead.k='';return}
+  const bp=Math.round(r.p*100),key=[S.sc,pc(r.p),r.b,r.n,r.out,r.chips.map(c=>c.join()).join()].join('|');if(key===renderRead.k)return;renderRead.k=key;
+  $('rB').textContent=pc(r.p);$('rH').textContent=pc(1-r.p);$('rbH').style.flexGrow=Math.max(1-r.p,.01);$('rbB').style.flexGrow=Math.max(r.p,.01);
+  $('rsrc').textContent=r.out?`${r.b} of ${r.n} days out here at this hour broke`:`${r.b} of ${r.n} days like this broke`;
+  $('sig').innerHTML=r.chips.map(([l,on])=>`<span class="${on?'on':''}">${l}</span>`).join('');
+}
+
+/* ---------- week strip ---------- */
+function renderDays(){
+  const d0=dayOf(S.t);let html='';
+  for(let d=0;d<7;d++){const r=S.res[d];
+    if(r) html+=`<button class="dsq ${r.win==='hold'?'held':'broke'}${S.land===d?' land':''}" data-d="${d}" aria-label="Day ${d+1}: ${r.win==='hold'?'held':'broke'}"><b>${r.win==='hold'?'Held':'Broke'}</b><span>D${d+1}</span></button>`;
+    else if(d===d0&&!S.ended) html+=`<button class="dsq today" data-d="${d}" aria-label="Day ${d+1}: live"><b>Live</b><span>D${d+1}</span></button>`;
+    else html+=`<span class="dsq future"><span>D${d+1}</span></span>`;}
+  const key=html+S.tip;if(key===renderDays.k)return;renderDays.k=key;
+  $('days').innerHTML=html;S.land=null;
+  const br=S.res.filter(r=>r&&r.win==='break').length,done=S.res.filter(Boolean).length;
+  $('wsum').textContent=done?`${done-br} held · ${br} broke`:'';
+  $('days').querySelectorAll('button.dsq').forEach(b=>b.onclick=()=>{const d=+b.dataset.d;S.tip=S.tip===d?null:d;renderTip();renderDays.k=''});
+  renderTip();
+}
+function renderTip(){const d=S.tip,r=d!=null?S.res[d]:null;
+  if(d==null){$('dtip').innerHTML='';return}
+  if(!r){$('dtip').innerHTML=`<b>Day ${d+1}</b> is live. Band ${pct(day(d,S.t).lo)} to ${pct(day(d,S.t).hi)}.`;return}
+  const you=r.staked||r.lpMine?` · you <b>${r.mine+r.lpMine-r.staked>=0?'+':''}${fmt$(r.mine+r.lpMine-r.staked)}</b>`:'';
+  $('dtip').innerHTML=`<b>Day ${d+1}</b> ${r.win==='hold'?'held':'broke'} at ${pct(r.m)} · band ${pct(r.lo)} to ${pct(r.hi)} · LPs got <b>${fmt$(r.lpTotal)}</b>${you}`;}
+
+/* ---------- feed ---------- */
+const av=w=>w.replace(/[^a-z0-9]/gi,'').slice(0,2).toUpperCase();
+function feedItems(){
+  const s=sc(),out=[];
+  for(const e of s.ev){if(e.t>S.t)break;out.push(e.kind==='bet'?{t:e.t,html:`<b>${e.who}</b> bet <span class="num">${fmt$(e.amt)}</span> on <span class="${e.side==='hold'?'sideH':'sideB'}">${e.side==='hold'?'Hold':'Break'}</span>`,av:av(e.who)}:{t:e.t,html:`<b>${e.who}</b> added <span class="num">${fmt$(e.amt)}</span> liquidity`,av:av(e.who)})}
+  for(const m of s.marks){if(m.t>S.t)continue;out.push({t:m.t,html:m.kind==='open'?`<b>Day ${m.day+1}</b> opens · ${s.ticker} team put <span class="num">${fmt$(TEAM_DAY)}</span> on <span class="sideH">Hold</span>`:m.kind==='out'?m.txt.replace('left the band','<span class="sideB">left the band</span>'):m.txt,av:m.kind==='open'?s.ticker[0]:'',sys:m.kind!=='open'})}
+  S.res.forEach((r,d)=>{if(r)out.push({t:(d+1)*DAY-0.001,html:`<b>Day ${d+1}</b> <span class="${r.win==='hold'?'sideH':'sideB'}">${r.win==='hold'?'held':'broke'}</span> at ${pct(r.m)}${r.lpTotal>=1?` · LPs got <span class="num">${fmt$(r.lpTotal)}</span>`:''}`,av:'',sys:true})});
+  for(const b of S.mine)if(b.t<=S.t)out.push({t:b.t,html:`<b>You</b> bet <span class="num">${fmt$(b.amt)}</span> on <span class="${b.side==='hold'?'sideH':'sideB'}">${b.side==='hold'?'Hold':'Break'}</span>`,av:'YOU'});
+  for(const l of S.lps)if(l.t<=S.t)out.push({t:l.t,html:`<b>You</b> added <span class="num">${fmt$(l.amt)}</span> liquidity`,av:'YOU'});
+  return out.sort((a,b)=>b.t-a.t);
+}
+let feedKey='';
+function renderFeed(){
+  const items=feedItems(),key=items.length+':'+(items[0]&&items[0].t);if(key===feedKey)return;
+  const fresh=feedKey&&items.length>(+feedKey.split(':')[0]);feedKey=key;
+  $('feed').innerHTML=items.slice(0,6).map((i,k)=>`<li class="${fresh&&k===0?'new':''}"><span class="av ${i.sys?'sys':''}">${i.av}</span><span class="t">${i.html}</span><span class="when num">D${dayOf(i.t)+1} ${clock(i.t)}</span></li>`).join('');
+  $('feedmore').textContent=items.length>6?`+${items.length-6} earlier`:'';
+  const P=pots(dayOf(S.t),S.t);$('bettors').textContent=P.n>1&&!S.ended?`${P.n} betting today`:'';
+}
+
+/* ---------- slip: one action home, per role ---------- */
+function myBetsHTML(){
+  const d0=dayOf(S.t),today=S.mine.filter(b=>b.day===d0&&b.t<=S.t&&!S.ended),past=S.mine.filter(b=>S.res[b.day]);
+  if(!today.length&&!past.length)return'';
+  const o=day(d0,S.t);let h='<div class="pos"><span class="lbl">Your bets</span>';
+  h+=today.slice(0,2).map((b,i)=>{const w=b.side===o.win?b.amt*o.multWin:0;return `<div class="it${i===0&&S.justBet&&performance.now()-S.justBet<600?' grow':''}"><span><span class="${b.side==='hold'?'sideH':'sideB'}">${b.side==='hold'?'Hold':'Break'}</span> ${fmt$(b.amt)}</span><span class="r num"><b>${fmt$(w)}</b><small>if today ended now</small></span></div>`}).join('');
+  if(today.length>2)h+=`<span class="sum"><span>+${today.length-2} more today</span></span>`;
+  if(past.length){const net=past.reduce((a,b)=>{const r=S.res[b.day];return a+(b.side===r.win?b.amt*r.multWin:0)-b.amt},0);h+=`<span class="sum"><span>Earlier days · ${past.length} bet${past.length>1?'s':''}</span><b class="num" style="color:var(--text)">${net>=0?'+':''}${fmt$(net)}</b></span>`}
+  return h+'</div>';
+}
+function fairLine(r,side,q){if(!r)return'';const p=side==='break'?r.p:1-r.p,good=q>=GOOD/p;return `<span class="f num${good?' good':''}">fair ${fairX(p)}${good?' · good price':''}</span>`}
+const nextLabel=()=>CH?'Replay the other launches':`Watch the ${SC[nextKey()].ticker} launch`;
+function goNext(){if(CH){location.href=location.pathname+'?offline';return}S.sc=nextKey();restart(openCase())}
+function nextCTA(where){return `<button class="cta n" id="next-${where}">${nextLabel()}</button>`}
+function slipHTML(where){
+  const g=where==='sheet'?'<div class="grab"></div>':'',d=dayOf(S.t),o=day(d,S.t),st=state(S.t),h=S.t-d*DAY;
+  if(S.role==='trader'){
+    if(st==='closed'||st==='over'){
+      if(st==='over'){const n=S.mine.length,net=S.res.reduce((a,r)=>a+r.mine-r.staked,0),wonDays=S.res.filter(r=>r.staked&&r.mine>r.staked).length,betDays=S.res.filter(r=>r.staked).length;
+        return `${g}<h2>Your week <span class="lbl">${sc().ticker}</span></h2>
+        ${n?`<div class="receipt"><div><span>Bets placed</span><b class="num">${n}</b></div><div><span>Days you won</span><b class="num">${wonDays} of ${betDays}</b></div><div><span>Net</span><b class="num">${net>=0?'+':''}${fmt$(net)}</b></div></div>`:''}${nextCTA(where)}`}
+      const PH=o.P.H,PB=o.P.B;
+      return `${g}<h2>Bets closed <span class="lbl num">settles in ${left(DAY-h)}</span></h2>
+      <div class="receipt"><div><span>Hold pays now</span><b class="num">${(PH?1+(1-LP_CUT)*PB/PH:1).toFixed(2)}×</b></div><div><span>Break pays now</span><b class="num">${(PB?1+(1-LP_CUT)*PH/PB:1).toFixed(2)}×</b></div></div>${myBetsHTML()}<div class="note">Day ${Math.min(7,d+2)} opens at midnight with a new band.</div>`}
+    const paused=st==='paused',qB=quote('break',S.amt,S.t),qH=quote('hold',S.amt,S.t),q=S.side==='break'?qB:qH,rd=paused?null:readAt(sc(),S.t);
+    const capLeft=BREAK_CAP-o.P.B;let err='';
+    if(S.amt>S.bal)err='More than your balance.';else if(S.side==='break'&&S.amt>capLeft)err=`Break is near today's cap. Max ${fmt$(Math.max(0,capLeft))} more.`;else if(!(S.amt>0))err='Enter an amount.';
+    const done=S.justBet&&performance.now()-S.justBet<1400&&S.mine.length,placing=CH&&CH.placing,cerr=CH&&CH.errKey===S.side+'|'+S.amt?CH.err:'';
+    return `${g}<h2>Today: Hold or Break? <span class="lbl num">${paused?'paused':'closes 18:00'}</span></h2>
+      <div class="sides">
+        <button class="side h" data-side="hold" aria-pressed="${S.side==='hold'}" ${paused?'disabled':''}>${paused?`<span class="lock">${lockSVG}</span>`:''}<span class="n">HOLD</span><span class="p num">pays ${qH.toFixed(2)}×</span>${fairLine(rd,'hold',qH)}</button>
+        <button class="side b" data-side="break" aria-pressed="${S.side==='break'}" ${paused?'disabled':''}>${paused?`<span class="lock">${lockSVG}</span>`:''}<span class="n">BREAK</span><span class="p num">pays ${qB.toFixed(2)}×</span>${fairLine(rd,'break',qB)}</button>
+      </div>
+      <div class="amt"><label class="row"><span>$</span><input id="amt-${where}" inputmode="decimal" value="${S.amt}" aria-label="Amount in USDC" ${paused?'disabled':''}></label>
+        <div class="chips">${[10,50,100,500].map(v=>`<button data-amt="${v}" ${paused?'disabled':''}>$${v}</button>`).join('')}</div></div>
+      <div class="receipt"><div><span>If ${S.side==='hold'?'Hold':'Break'} wins, at today's pots</span><b class="num">${fmt$(S.amt*q)}</b></div><div><span>Decided by</span><b>Average price, 18:00–24:00</b></div></div>
+      ${placing?`<button class="cta" id="go-${where}" disabled>Placing on chain…</button>`:done?`<button class="cta done" id="go-${where}">${checkSVG}${fmt$(S.mine[0].amt)} on ${S.mine[0].side==='hold'?'Hold':'Break'}</button>`:
+      `<button class="cta ${paused?'':S.side==='hold'?'h':'b'}" id="go-${where}" ${!paused&&!err?'':'disabled'}>${paused?'Opens if it comes back inside':`Bet ${fmt$(S.amt)} on ${S.side==='hold'?'Hold':'Break'}`}</button>`}
+      <div class="note ${(err||cerr)&&!paused?'err':''}">${paused?'':err||cerr}</div>${myBetsHTML()}`;
+  }
+  if(S.role==='lp'){
+    const liq=S.lps.reduce((a,l)=>a+l.amt,0),act=myLiq(d),lpToday=act?o.lpTotal*act/(POOL_LIQ+act):0,feeToday=act*(feeAt(sc(),S.t)-feeAt(sc(),d*DAY));
+    const week=S.res.reduce((a,r)=>a+(r?r.lpMine:0),0),weekFee=S.res.reduce((a,r)=>a+(r?r.feeMine:0),0);
+    const form=S.ended?'':`<div class="amt"><label class="row"><span>$</span><input id="lpamt-${where}" inputmode="decimal" value="${S.lpAmt}" aria-label="Amount in USDC"></label>
+        <div class="chips">${[500,1000,2500,5000].map(v=>`<button data-lpamt="${v}">${fmt$(v)}</button>`).join('')}</div></div>
+      ${CH&&CH.lpBusy?`<button class="cta n" id="lpgo-${where}" disabled>Adding on chain…</button>`:`<button class="cta n" id="lpgo-${where}" ${S.lpAmt>0&&S.lpAmt<=(CH?2:1)*S.bal?'':'disabled'}>Add ${fmt$(S.lpAmt)}${liq?' more':''}</button>`}
+      <div class="note ${S.lpAmt>(CH?2:1)*S.bal?'err':''}">${S.lpAmt>(CH?2:1)*S.bal?(CH?'Needs more USDC than you have.':'More than your balance.'):liq&&act<liq?'New liquidity starts earning from bets at midnight.':CH?`Half USDC, half ${sc().ticker}. Full range. Earns from bets at midnight.`:'Earns from bets from the next midnight. Full range.'}</div>`;
+    const a=S.lpAmt>0?S.lpAmt:1000,yFee=d>0?dayFee(sc(),d-1):feeAt(sc(),S.t);
+    if(!liq)return `${g}<h2>Add liquidity <span class="lbl">${sc().ticker} / ${sc().quote}</span></h2>
+      ${S.ended?'':`<div class="receipt"><div><span>Your ${fmt$(a)}, from bets today</span><b class="num">${fmt$(o.lpTotal*a/(POOL_LIQ+a))}</b></div><div><span>From swap fees, ${d>0?"at yesterday's rate":'so far today'}</span><b class="num">${fmt$(a*yFee)}</b></div></div><div class="note">LPs get 30% of the losing side every day. "From bets" is if today ended now.</div>`}${form}${S.ended?nextCTA(where):''}`;
+    return `${g}<h2>Your liquidity <span class="lbl num">${fmt$(liq)}</span></h2>
+      <div class="receipt"><div><span>${S.ended?'From bets, last day':'From bets today, if it ended now'}</span><b class="num">${fmt$(lpToday)}</b></div><div><span>From swap fees today</span><b class="num">${fmt$(feeToday)}</b></div><div><span>From bets this week</span><b class="num">${fmt$(week)} <span class="lbl">${(week/liq*100).toFixed(2)}%</span></b></div></div>${form}`;
+  }
+  const P=o.P,r=o.win==='hold'?(TEAM_DAY/P.H)*(1-LP_CUT)*P.B:-TEAM_DAY,week=S.res.reduce((a,x)=>a+(x?x.team:0),0),paidLP=S.res.reduce((a,x)=>a+(x&&x.win==='break'?LP_CUT*x.P.H:0),0);
+  return `${g}<h2>Your Hold money <span class="lbl">${sc().ticker} team</span></h2>
+    <div class="receipt"><div><span>On Hold today</span><b class="num">${fmt$(TEAM_DAY)}</b></div><div><span>${S.ended?'Last day':'If today ended now'}</span><b class="num ${r>=0?'sideH':'sideB'}">${r>=0?'+':''}${fmt$(r)}</b></div><div><span>This week so far</span><b class="num">${week>=0?'+':''}${fmt$(week)}</b></div><div><span>Paid to LPs on wild days</span><b class="num">${fmt$(paidLP)}</b></div></div>
+    <div class="note">${(()=>{const rr=S.ended?null:readAt(sc(),S.t);if(rr)return rr.p>=.3?`Awake day: ${rr.b} of ${rr.n} days like this broke. If it breaks, your $5k pays LPs and Break bettors.`:`Quiet so far: ${rr.b} of ${rr.n} days like this broke. You likely win the Break bets.`;return o.win==='hold'?'Calm day: you win most of the Break bets.':'Wild day: your money pays LPs and Break bettors.'})()}</div>`;
+}
+function bindSlip(root,where){
+  root.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{S.side=b.dataset.side;renderSlip(true)});
+  root.querySelectorAll('[data-amt]').forEach(b=>b.onclick=()=>{S.amt=+b.dataset.amt;renderSlip(true)});
+  root.querySelectorAll('[data-lpamt]').forEach(b=>b.onclick=()=>{S.lpAmt=+b.dataset.lpamt;renderSlip(true)});
+  const a=root.querySelector(`#amt-${where}`);if(a)a.oninput=()=>{S.amt=Math.max(0,parseFloat(a.value)||0);renderSlip(false,where)};
+  const la=root.querySelector(`#lpamt-${where}`);if(la)la.oninput=()=>{S.lpAmt=Math.max(0,parseFloat(la.value)||0);renderSlip(false,where)};
+  const g=root.querySelector(`#go-${where}`);if(g&&!g.classList.contains('done'))g.onclick=placeBet;
+  const lg=root.querySelector(`#lpgo-${where}`);if(lg)lg.onclick=addLP;
+  const nx=root.querySelector(`#next-${where}`);if(nx)nx.onclick=goNext;
+}
+let slipKey='';
+function renderSlip(force,typingIn){
+  const d=dayOf(S.t),o=day(d,S.t),st=state(S.t);
+  const rk=readAt(sc(),S.t),key=[CH?`${CH.placing}${CH.errKey}${CH.lpBusy}`:'',rk?pc(rk.p):'',S.role,S.side,S.amt,S.lpAmt,S.mine.length,S.lps.length,st,d,quote('break',S.amt,S.t).toFixed(2),quote('hold',S.amt,S.t).toFixed(2),o.win,Math.round(o.lpTotal),S.res.length,S.justBet&&performance.now()-S.justBet<1400,st==='closed'?Math.floor((S.t-d*DAY)*6):0,S.role==='lp'?Math.round(feeAt(sc(),S.t)*1e5):0].join('|');
+  if(!force&&key===slipKey&&!typingIn)return;slipKey=key;
+  for(const where of['desk','sheet']){const root=where==='desk'?$('slipDesk'):$('sheet');
+    if(typingIn===where){const tmp=document.createElement('div');tmp.innerHTML=slipHTML(where);['.sides','.receipt','.cta','.note','.pos'].forEach(sel=>{const n=tmp.querySelector(sel),c=root.querySelector(sel);if(n&&c)c.replaceWith(n)});bindSlip(root,where);continue}
+    root.innerHTML=slipHTML(where);bindSlip(root,where);}
+  renderPbar();
+}
+function renderPbar(){
+  const st=state(S.t),d=dayOf(S.t);let html;
+  if(S.role==='trader'){
+    if(st==='open'){const r=readAt(sc(),S.t);html=`<button class="h" data-p="hold"><span class="n">HOLD</span><span class="p num">pays ${quote('hold',S.amt,S.t).toFixed(2)}× · fair ${fairX(1-r.p)}</span></button><button class="b" data-p="break"><span class="n">BREAK</span><span class="p num">pays ${quote('break',S.amt,S.t).toFixed(2)}× · fair ${fairX(r.p)}</span></button>`}
+    else if(st==='paused')html=`<button class="off" data-p="hold"><span class="n">${lockSVG}HOLD</span><span class="p">paused</span></button><button class="off" data-p="break"><span class="n">${lockSVG}BREAK</span><span class="p">paused</span></button>`;
+    else if(st==='over')html=`<button class="n1" data-next="1"><span class="n">${nextLabel()}</span></button>`;
+    else{const mineToday=S.mine.filter(b=>b.day===d).length;html=mineToday?`<button class="off" data-p=""><span class="n">Your bets today · ${mineToday}</span><span class="p">settles in ${left(DAY-(S.t-d*DAY))}</span></button>`:`<div class="pstat"><span class="n">Bets closed</span><span class="p">day ${d+1} settles in ${left(DAY-(S.t-d*DAY))}</span></div>`}
+  } else if(S.role==='lp'){const liq=S.lps.reduce((a,l)=>a+l.amt,0);html=`<button class="n1" data-p=""><span class="n">${liq?'Your liquidity':'Add liquidity'}</span>${liq?`<span class="p num">${fmt$(S.res.reduce((a,r)=>a+(r?r.lpMine:0),0))} from bets this week</span>`:''}</button>`}
+  else html=`<button class="n1" data-p=""><span class="n">Your Hold money</span></button>`;
+  if(html===renderPbar.k)return;renderPbar.k=html;$('pbar').innerHTML=html;
+  $('pbar').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.next){goNext();return}if(b.dataset.p)S.side=b.dataset.p;renderSlip(true);openSheet()});
+}
+function openSheet(){S.sheet=true;$('sheet').classList.add('on');$('scrim').classList.add('on')}
+function closeAll(){S.sheet=false;$('sheet').classList.remove('on');$('scrim').classList.remove('on');$('info').classList.remove('on');$('result').classList.remove('on')}
+$('scrim').onclick=closeAll;document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
+
+function placeBet(){
+  if(CH)return CH.bet();
+  if(S.amt<=0||S.amt>S.bal||state(S.t)!=='open')return;const d=dayOf(S.t),o=day(d,S.t);if(S.side==='break'&&S.amt>BREAK_CAP-o.P.B)return;
+  S.mine.unshift({t:S.t,day:d,side:S.side,amt:S.amt});S.bal-=S.amt;bumpBal();S.justBet=performance.now();
+  feedKey='x';renderSlip(true);renderFeed();setTimeout(()=>renderSlip(true),1450);if(S.sheet)setTimeout(closeAll,700);
+}
+function addLP(){
+  if(CH)return CH.addLP();
+  if(S.lpAmt<=0||S.lpAmt>S.bal)return;S.lps.push({t:S.t,amt:S.lpAmt});S.bal-=S.lpAmt;bumpBal();
+  toast(`Added <b>${fmt$(S.lpAmt)}</b>. It earns from bets from midnight.`,'var(--text)');feedKey='x';renderSlip(true);renderFeed();if(S.sheet)setTimeout(closeAll,500);
+}
+
+/* ---------- info ---------- */
+function openInfo(tab,trig){
+  tab=tab==='read'||(tab==='chain'&&CH)?tab:'rules';const d=dayOf(S.t),o=day(d,S.t),r=readAt(sc(),S.t);
+  const sum=keys=>keys.reduce((a,k)=>[a[0]+READ[k][0],a[1]+READ[k][1]],[0,0]),inTen=([b,n])=>Math.round(b/n*10);
+  const yb=sum(['0|broke|1','0|broke|0']),yh=sum(['0|held|1','0|held|0']),cm=READ['1|held|0'];
+  const ex=r&&!r.out?`Now: Break ${pc(r.p)}, so fair is <b>${fairX(r.p)}</b>. It pays <b>${quote('break',S.amt,S.t).toFixed(2)}×</b>.`:`Break 64% means fair is <b>1.56×</b>. If it pays 2.3×, that's a good price.`;
+  $('info').innerHTML=`<h3>How it works</h3>
+   <div class="seg" id="itab"><button data-t="read" aria-pressed="${tab==='read'}">Read a day</button><button data-t="rules" aria-pressed="${tab==='rules'}">Rules</button>${CH?`<button data-t="chain" aria-pressed="${tab==='chain'}">On chain</button>`:''}</div>
+   <div id="ip-read" ${tab==='read'?'':'hidden'} style="display:flex;flex-direction:column;gap:12px">
+   <ol class="steps"><li><span><b>Big days come in runs.</b> When yesterday broke, today broke ${inTen(yb)} in 10 times. When it held, ${Math.max(1,inTen(yh))} in 10.</span></li>
+   <li><span><b>Watch the first hours.</b> Swinging, or past halfway to an edge, means far more breaks. Calm by noon after a calm day: <b>${cm[0]} of ${cm[1]}</b> broke.</span></li>
+   <li><span><b>Bet when it pays more than it's worth.</b> Fair payout = 1 ÷ the chance. ${ex} Payouts move as others bet until 18:00, so look for a big gap.</span></li></ol>
+   <p class="src">From 252 days of 36 real Base launches that lasted a week. Small sample, survivors only: a guide, not a promise.</p></div>
+   <div id="ip-rules" ${tab==='rules'?'':'hidden'} style="display:flex;flex-direction:column;gap:16px">
+   <ol class="steps"><li><span>At midnight the pool sets today's band: <b>${pct(o.lo)} to ${pct(o.hi)}</b>. It's how far the price can move before LPs fall behind just holding, from yesterday's fees.</span></li>
+   <li><span>Bet Hold or Break until <b>18:00</b>. Bets pause while the price is outside the band.</span></li>
+   <li><span>The average price from <b>18:00 to 24:00</b> decides the day.</span></li>
+   <li><span>The losing side pays <b>70%</b> to the winners and <b>30%</b> to the pool's LPs.</span></li></ol>
+   <div><div class="split"><i style="flex:7;background:var(--text)"></i><i style="flex:3;background:var(--muted)"></i></div><div class="splitk" style="margin-top:6px"><span>Winners 70%</span><span>LPs 30%</span></div></div>
+   <div class="receipt"><div><span>Hold today</span><b class="num">${fmt$(o.P.H)}</b></div><div><span>Break today</span><b class="num">${fmt$(o.P.B)} <span style="color:var(--muted);font-weight:400">· cap $${BREAK_CAP/1000}k</span></b></div></div></div>
+   ${CH?CH.infoHTML(tab==='chain'):''}
+   <button class="cta n" id="infoclose">Got it</button>`;
+  $('infoclose').onclick=closeAll;
+  $('itab').querySelectorAll('button').forEach(b=>b.onclick=()=>{const t=b.dataset.t;$('itab').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('ip-read').hidden=t!=='read';$('ip-rules').hidden=t!=='rules';if($('ip-chain'))$('ip-chain').hidden=t!=='chain'});
+  const ib=trig&&trig.getBoundingClientRect?trig:$('ib'),dl=$('info');
+  if(ib&&innerWidth>900){const r=ib.getBoundingClientRect(),w=dl.offsetWidth,h=dl.offsetHeight;dl.style.transformOrigin=`${r.left+r.width/2-(innerWidth-w)/2}px ${r.top+r.height/2-(innerHeight-h)/2}px`}else dl.style.transformOrigin='';
+  dl.classList.add('on');$('scrim').classList.add('on');
+}
+
+/* ---------- week result (the end of the flow) ---------- */
+function weekOver(){
+  $('toasts').innerHTML='';S.ended=true;S.playing=false;setPlay(false);setView('week');const s=sc(),br=S.res.filter(r=>r.win==='break').length;
+  const staked=S.mine.reduce((a,b)=>a+b.amt,0),won=S.res.reduce((a,r)=>a+r.mine,0),lp=S.res.reduce((a,r)=>a+r.lpMine,0),net=won+lp-staked;
+  const lpAll=S.res.reduce((a,r)=>a+r.lpTotal,0),has=S.mine.length||S.lps.length;
+  const post=`${s.ticker} launch week: ${7-br} held, ${br} broke.${has?` I ${net>=0?'made':'lost'} ${fmt$(Math.abs(net))} on Hold or Break.`:''} holdorbreak.xyz/${s.ticker.toLowerCase()}`; // placeholder domain
+  $('result').innerHTML=`<div class="stamp">${7-br} held · <span class="sideB" style="font-weight:700">${br} broke</span></div>
+    <div class="days">${S.res.map((r,d)=>`<span class="dsq ${r.win==='hold'?'held':'broke'}"><b>${r.win==='hold'?'Held':'Broke'}</b><span>D${d+1}</span></span>`).join('')}</div>
+    <p>${s.ticker}'s launch week is over. Bets on this pool paid its LPs <b>${fmt$(lpAll)}</b>.</p>
+    ${has?`<div class="mine"><span class="lbl">You</span><span class="v num">${net>=0?'+':''}${fmt$(net)}</span></div>`:''}
+    <button class="cta n" id="copypost">Copy post</button>
+    <button class="alt" id="nextl">${nextLabel()}</button>`;
+  $('copypost').onclick=async()=>{const b=$('copypost');try{await navigator.clipboard.writeText(post)}catch(e){}b.innerHTML=`${checkSVG}Copied`;b.classList.add('done')};
+  $('nextl').onclick=goNext;
+  $('result').classList.add('on');$('scrim').classList.add('on');
+}
+const nextKey=()=>{const k=Object.keys(SC);return k[(k.indexOf(S.sc)+1)%k.length]};
+
+/* ---------- chart ---------- */
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function drawChart(){
+  const s=sc(),W=cv.clientWidth,H=cv.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);
+  if(!W||!H)return;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  const padL=12,padR=58,padT=22,padB=24,iw=W-padL-padR,ih=H-padT-padB,t=S.t,week=S.view==='week';
+  const d0=dayOf(t),x0=week?0:d0*DAY,x1=week?H_END:(d0+1)*DAY;
+  const base=week?1:open(s,d0),val=h=>week?priceAt(s,h):moveAt(s,h,d0);
+  // y range
+  let mn=Infinity,mx=-Infinity;const tEnd=Math.min(t,x1);
+  if(week){for(let d=0;d<=d0;d++){const [lo,hi]=bandOf(s,d),o=open(s,d);mn=Math.min(mn,lo*o);mx=Math.max(mx,hi*o)}}else{const [lo,hi]=bandOf(s,d0);mn=lo;mx=hi}
+  for(let h=x0;h<=tEnd;h+=0.5){const v=val(h);mn=Math.min(mn,v);mx=Math.max(mx,v)}{const v=val(tEnd);mn=Math.min(mn,v);mx=Math.max(mx,v)}
+  const target=[Math.log(mn)-0.1,Math.log(mx)+0.1];
+  if(!S.yl||S.yl.v!==week||!isFinite(S.yl[0])){S.yl=[...target];S.yl.v=week}else{S.yl[0]+=(target[0]-S.yl[0])*0.15;S.yl[1]+=(target[1]-S.yl[1])*0.15}
+  const [y0,y1]=S.yl,X=h=>padL+(h-x0)/(x1-x0)*iw,Y=v=>padT+(1-(Math.log(v)-y0)/(y1-y0))*ih;
+  const FC=(css('--f-chart')||'Inter').trim()+', system-ui, sans-serif',F11='11px '+FC,F11b='600 11px '+FC,F12b='600 12px '+FC;
+  ctx.font=F11;ctx.textBaseline='middle';
+  // grid
+  const ticks=week?[0.25,0.5,1,2,3,5,10,20,50]:[0.5,0.67,0.8,0.9,1,1.1,1.25,1.5,2,3,5,10];
+  const tagY=week?[]:(()=>{const [l,u]=bandOf(s,d0);return[Y(u),Y(l)]})();
+  let lastY=-1e9;ticks.filter(v=>Math.log(v)>y0&&Math.log(v)<y1).filter(v=>tagY.every(ty=>Math.abs(Y(v)-ty)>=16)).sort((a,b)=>(a===1?-1:b===1?1:0)).filter(v=>{const y=Y(v);if(v!==1&&Math.abs(y-Y(1))<18)return false;return true}).sort((a,b)=>a-b).filter(v=>{const y=Y(v);if(v!==1&&Math.abs(y-lastY)<18)return false;lastY=y;return true}).forEach(v=>{const y=Y(v);ctx.strokeStyle=css('--line');ctx.lineWidth=1;ctx.setLineDash(v===1?[]:[2,4]);ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(padL+iw,y);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=css('--faint');ctx.textAlign='left';ctx.fillText(week?v+'×':pct(v),padL+iw+8,y)});
+  S._lab=null;
+  if(!week){
+    // bets close + final 6h
+    const xc=X(d0*DAY+BETS_CLOSE);ctx.fillStyle=css('--shade')||'rgba(255,255,255,.035)';ctx.fillRect(xc,padT,X(x1)-xc,ih);
+    ctx.strokeStyle=css('--line2');ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(xc,padT);ctx.lineTo(xc,padT+ih);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=css('--faint');ctx.textAlign='center';ctx.fillText('Final 6h decides',xc+(X(x1)-xc)/2,padT-11);
+    const [lo,hi]=bandOf(s,d0);
+    ctx.fillStyle=css('--band')||css('--hold-soft');ctx.fillRect(padL,Y(hi),iw,Y(lo)-Y(hi));
+    ctx.strokeStyle=css('--hold');ctx.globalAlpha=.6;[hi,lo].forEach(v=>{ctx.beginPath();ctx.moveTo(padL,Y(v));ctx.lineTo(padL+iw,Y(v));ctx.stroke()});ctx.globalAlpha=1;
+    S._lab=[[pct(hi),Y(hi)],[pct(lo),Y(lo)]];
+    ctx.fillStyle=css('--faint');ctx.textAlign='center';[0,6,12,18,24].forEach(hh=>ctx.fillText(String(hh%24).padStart(2,'0')+':00',Math.min(Math.max(X(d0*DAY+hh),padL+16),padL+iw-16),padT+ih+14));
+  } else {
+    for(let d=0;d<7;d++){if(d>d0)break;const [lo,hi]=bandOf(s,d),o=open(s,d),r=S.res[d];
+      ctx.fillStyle=r&&r.win==='break'?css('--brk-soft'):css('--hold-soft');ctx.fillRect(X(d*DAY)+1,Y(hi*o),X((d+1)*DAY)-X(d*DAY)-2,Y(lo*o)-Y(hi*o));}
+    ctx.fillStyle=css('--faint');ctx.textAlign='center';for(let d=0;d<7;d++)ctx.fillText('D'+(d+1),X(d*DAY+12),padT+ih+14);
+  }
+  // price line: white inside the band, orange outside
+  const segIn=h=>{const d=dayOf(h),[lo,hi]=bandOf(s,d),m=moveAt(s,h,d);return m>=lo&&m<=hi};
+  ctx.lineWidth=2;ctx.lineJoin='round';let prev=null;
+  for(let h=x0;h<=tEnd+1e-9;h+=0.25){const p=[X(h),Y(val(h))];if(prev){ctx.strokeStyle=segIn(h)?css('--text'):css('--brk');ctx.beginPath();ctx.moveTo(prev[0],prev[1]);ctx.lineTo(p[0],p[1]);ctx.stroke()}prev=p}
+  if(S._lab){ctx.font=F11;ctx.textAlign='left';S._lab.forEach(([l,y])=>{ctx.font=F11b;const w=ctx.measureText(l).width+10,x=padL+iw+4;ctx.fillStyle=css('--raised');ctx.strokeStyle=css('--hold');ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x,y-9,w,18,4);ctx.fill();ctx.stroke();ctx.fillStyle=css('--text');ctx.fillText(l,x+5,y)});ctx.font=F11}
+  if(prev&&!S.ended){const tx=X(tEnd),ty=Y(val(tEnd)),ins=segIn(tEnd),col=ins?css('--hold'):css('--brk');
+    ctx.fillStyle=col;ctx.beginPath();ctx.arc(tx,ty,4.5,0,7);ctx.fill();
+    const tag=week?priceAt(s,tEnd).toFixed(2)+'×':pct(val(tEnd));ctx.font=F12b;const tw=ctx.measureText(tag).width+12;
+    const gx=Math.min(tx+8,padL+iw-tw),gy=Math.max(padT+2,Math.min(ty-10,padT+ih-20));ctx.beginPath();ctx.roundRect(gx,gy,tw,20,6);ctx.fill();
+    ctx.fillStyle=ins?css('--hold-ink'):css('--brk-ink');ctx.textAlign='left';ctx.fillText(tag,gx+6,gy+10.5);ctx.font=F11}
+  // scrub readout
+  if(S.hover!=null&&S.hover>=x0&&S.hover<=tEnd){const h=S.hover,x=X(h),v=val(h);ctx.strokeStyle=css('--muted');ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(x,padT);ctx.lineTo(x,padT+ih);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=css('--text');ctx.beginPath();ctx.arc(x,Y(v),3.5,0,7);ctx.fill();
+    $('ro').innerHTML=`Day ${dayOf(h)+1}, ${clock(h)} · <b class="num">${week?priceAt(s,h).toFixed(2)+'× launch':pct(v)+' today'}</b>`}
+  else $('ro').textContent=week?'Price × launch price, with each day’s band':`Day ${d0+1} · price vs today’s open`;
+  S._x0=x0;S._x1=x1;S._padL=padL;S._iw=iw;S._tEnd=tEnd;
+}
+function hoverAt(cx){const r=cv.getBoundingClientRect(),h=S._x0+(cx-r.left-S._padL)/S._iw*(S._x1-S._x0);S.hover=(h>=S._x0&&h<=S._tEnd)?h:null;drawChart()}
+cv.addEventListener('pointermove',e=>hoverAt(e.clientX));cv.addEventListener('pointerdown',e=>hoverAt(e.clientX));let hoverT=0;cv.addEventListener('pointerleave',e=>{clearTimeout(hoverT);if(e.pointerType==='touch'){hoverT=setTimeout(()=>{S.hover=null;drawChart()},2500);return}S.hover=null;drawChart()});
+function setView(v){S.view=v;$('view').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===v));S.yl=null;drawChart()}
+$('view').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(S.ended&&b.dataset.v==='today')return;setView(b.dataset.v)});
+
+/* ---------- jump-to cases (computed from the real path) ---------- */
+function openHours(s,d){const [lo,hi]=bandOf(s,d);let n=0;for(let h=d*DAY;h<d*DAY+BETS_CLOSE;h+=0.25){const m=moveAt(s,h,d);if(m>=lo&&m<=hi)n+=0.25}return n}
+function cases(){
+  const s=sc();let bd=[...Array(7).keys()].find(d=>openHours(s,d)>=6);if(bd==null)bd=1;
+  let ot=bd*DAY+9;for(let h=bd*DAY+6;h<bd*DAY+BETS_CLOSE;h+=0.25){const [lo,hi]=bandOf(s,bd),m=moveAt(s,h,bd);if(m>=lo&&m<=hi){ot=h;break}}
+  const out=s.marks.find(m=>m.kind==='out'),c=[['Launch, 00:00',0],[`Day ${bd+1}, ${clock(ot)} · bets open`,ot]];
+  if(out)c.push([`Day ${out.day+1}, ${clock(out.t)} · bets paused`,out.t+0.3]);
+  c.push([`Day ${bd+1}, 19:00 · final 6 hours`,bd*DAY+19],[`Day ${bd+1}, 23:45 · about to settle`,bd*DAY+23.75]);
+  const brk=[1,2,3,4,5,6].find(d=>day(d,(d+1)*DAY).win==='break');
+  if(brk!=null)c.push([`Day ${brk+1}, 23:45 · a wild day settles`,brk*DAY+23.75]);
+  const find=(ok,h0,h1)=>{for(let d=1;d<7;d++)for(let h=d*DAY+h0;h<d*DAY+h1;h+=0.25){const r=readAt(s,h);if(r&&!r.out&&ok(r))return h}return null};
+  const aw=find(r=>r.awake&&r.p>=.4,1,12),cm=find(r=>r.p<.05,6,12);
+  if(aw!=null)c.splice(1,0,[`Day ${dayOf(aw)+1}, ${clock(aw)} · awake morning`,aw]);
+  if(cm!=null)c.push([`Day ${dayOf(cm)+1}, ${clock(cm)} · calm morning`,cm]);
+  c.push(['Day 4, 10:00 · mid-week',3*DAY+10],['Week over',H_END]);return c;
+}
+function renderJump(){$('jump').innerHTML='<option value="">Jump to…</option>'+cases().map(([l,t])=>`<option value="${t}">${l}</option>`).join('')}
+
+/* ---------- chain mode: when demo/serve.mjs serves this page, every number comes from the real contracts on a local chain ----------
+   Price: the PoolManager's Swap logs. Band and open: hook.getDay. The live average after 18:00: the hook's own clock.
+   Pots and the feed: the market's Bet logs. Results: Settled logs. Bets, claims and liquidity are real transactions from
+   anvil account 7 ("you"), which the dev chain keeps unlocked, so there is no wallet prompt. */
+const SEL={getDay:'fce4b751',clocks:'f0698435',spot:'48c85c39',isInside:'9b957bd5',balanceOf:'70a08231',claimable:'af617a82',bet:'b6fddc86',claim:'1c5c123f',modLiq:'5a6bcfda'};
+const TOPIC={bet:'0xed0eafbe837b397f4566885217b04db63a692e816ee0a3354c16396595f1002f',settled:'0x12a1da9ddddc4d49b1d65ece6f4afd733627c133b08bd50575bf986a3ff4f09f',swap:'0x40e9cecb9f5f1f1c5b9c97dec2917b7ee92e57ba5563708daca94dd84ad7112f'};
+const REFUSED={'0x9e87fac8':'Not placed: the price was outside the band when this block started.','0xf1bc8800':'Not placed: bets closed at 18:00.','0x1392f877':"Not placed: Break is at today's cap.",'0x8af09ad4':'Not placed: the week is over.'};
+const w32=v=>typeof v==='string'?v.replace(/^0x/,'').toLowerCase().padStart(64,'0'):BigInt.asUintN(256,BigInt(v)).toString(16).padStart(64,'0');
+const enc=(sel,...a)=>'0x'+sel+a.map(w32).join('');
+const words=h=>{h=(h||'0x').replace(/^0x/,'');const o=[];for(let i=0;i+64<=h.length;i+=64)o.push(BigInt('0x'+h.slice(i,i+64)));return o};
+const i256=x=>BigInt.asIntN(256,x);
+const short=a=>a.slice(0,6)+'…'+a.slice(-4);
+let rid=0;
+async function rpc(calls){ // one batched JSON-RPC request; each result is {result} or {error}
+  const body=calls.map(([method,params])=>({jsonrpc:'2.0',id:++rid,method,params}));
+  const r=await(await fetch('/rpc',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})).json();
+  const by={};for(const x of r)by[x.id]=x;return body.map(b=>by[b.id]);
+}
+async function chainStart(cfg){
+  const Q96=2**96,dep=cfg.dep,pid=cfg.poolId,HR=cfg.hour,start=cfg.start,sgn=cfg.sign,sp0=Number(BigInt(cfg.sqrt0))/Q96,you=cfg.you.toLowerCase(),team=cfg.team.toLowerCase();
+  const call=(to,data,tag='latest')=>['eth_call',[{to,data},tag]];
+  const ratio=sqrtX96=>(Number(sqrtX96)/Q96/sp0)**(2*sgn); // launch price now ÷ at launch
+  const C={cfg,t:0,ts:start,block:0,seen:0,q:[],spotR:1,spotSqrt:sp0,inside:true,days:[],settled:[],claimable:[],bets:[],teamSeen:[],clock:null,poolL:0n,
+    placing:false,err:'',errKey:'',lpBusy:false,fails:0,txs:[],playing:false,speed:1,done:false,busy:null};
+  C.openR=d=>ratio(C.days[d].openSqrt);
+  C.avgR=d=>{const x=C.settled[d],o=C.days[d];return 1.0001**(sgn*(x.avgTick-o.openTick))};
+  C.avg=(d,t)=>{ // undefined = not known from the chain; the page falls back to its own average of the chain's prices
+    if(C.settled[d]&&C.days[d]&&t>=(d+1)*DAY-1e-9)return C.avgR(d);
+    const o=C.days[d],k=C.clock;if(!o||!k||d!==dayOf(C.t)||t<C.t-1e-6||!o.hasClose)return undefined;
+    const closeTs=start+(d*DAY+BETS_CLOSE)*HR,now=C.ts;if(now<=closeTs)return null;
+    const cum=k.cum+BigInt(C.spotTick)*BigInt(now-k.tLast),avgTick=Number(cum-o.cumClose)/(now-closeTs);
+    return 1.0001**(sgn*(avgTick-o.openTick));
+  };
+  C.price=t=>{ // the chain's 15-minute steps, drawn through their midpoints (same area as the steps), up to now
+    if(t>=C.t)return C.spotR;if(t<=0)return 1;
+    const u=t*4-0.5,i=Math.floor(u),f=u-i,kNow=Math.floor(C.t*4);
+    const at=k=>k<0?1:k>=kNow?C.spotR:(C.q[k]??at(k-1));
+    const a=at(i),b=i+1>=kNow?C.spotR:at(i+1);
+    if(i+1>=kNow){const ta=(i+0.5)/4;return a+(C.spotR-a)*Math.min(1,(t-ta)/Math.max(1e-6,C.t-ta))}
+    return a*(1-f)+b*f;
+  };
+  C.pots=(d,t)=>{let H=0,B=0;const n=new Set();
+    for(const b of C.bets){if(b.day!==d||b.t>t)continue;if(b.side==='hold')H+=b.amt;else B+=b.amt;if(!b.team)n.add(b.who)}
+    if(!C.teamSeen[d]&&d<7)H+=TEAM_DAY; // the sponsor's Hold goes in with the day's first bet
+    return{H,B,n:n.size}};
+  async function tx(to,data,what){ // simulate first, so a refusal comes back as a plain reason
+    const [sim]=await rpc([['eth_call',[{from:cfg.you,to,data},'latest']]]);
+    if(sim.error){const d=(sim.error.data&&(sim.error.data.data||sim.error.data))||'';const sel=typeof d==='string'?d.slice(0,10):'';return REFUSED[sel]||`Not placed: the chain refused it (${sel||sim.error.message}).`}
+    const [snd]=await rpc([['eth_sendTransaction',[{from:cfg.you,to,data,gas:'0x4c4b40'}]]]);
+    if(snd.error)return `Not sent: ${snd.error.message}`;
+    let rc=null;for(let i=0;i<40&&!rc;i++){[rc]=(await rpc([['eth_getTransactionReceipt',[snd.result]]])).map(x=>x.result);if(!rc)await new Promise(r=>setTimeout(r,50))}
+    C.txs.unshift({hash:snd.result,what,ok:rc&&rc.status==='0x1',block:rc?parseInt(rc.blockNumber,16):0});C.txs.length=Math.min(C.txs.length,5);
+    return rc&&rc.status==='0x1'?'':'Not placed: the transaction reverted.';
+  }
+  C.bet=async()=>{
+    if(C.placing||S.amt<=0||S.amt>S.bal||state(S.t)!=='open')return;const d=dayOf(S.t),o=day(d,S.t);if(S.side==='break'&&S.amt>BREAK_CAP-o.P.B)return;
+    const side=S.side,amt=S.amt;C.placing=true;C.errKey='';renderSlip(true);
+    const err=await tx(dep.market,enc(SEL.bet,pid,side==='break'?1:0,BigInt(Math.round(amt*1e6))),`Bet ${fmt$(amt)} on ${side==='hold'?'Hold':'Break'}`);
+    if(!err){await poll();await poll()} // a read already in flight may predate the bet; the second one has its Bet log
+    C.placing=false;
+    if(err){C.err=err;C.errKey=side+'|'+amt;renderSlip(true);return}
+    S.justBet=performance.now();feedKey='x';renderSlip(true);renderFeed();setTimeout(()=>renderSlip(true),1450);if(S.sheet)setTimeout(closeAll,700);
+  };
+  C.addLP=async()=>{
+    if(C.lpBusy||S.lpAmt<=0||S.lpAmt>2*S.bal)return;C.lpBusy=true;renderSlip(true);
+    // full range; the position is worth 2L/sqrtP in USDC when USDC is token0, else 2L*sqrtP
+    const amt=S.lpAmt,sp=C.spotSqrt,raw=amt*1e6,L=BigInt(Math.floor(cfg.usdcIs0?raw*sp/2:raw/(2*sp)));
+    const k=[dep.currency0,dep.currency1,3000,60,dep.hook];
+    // the test router owns every position, so "you" use your address as the salt: your own position, not the deployer's
+    const data=enc(SEL.modLiq,...k,-887220,887220,L,cfg.you,0x140,0);
+    const err=await tx(dep.lpRouter,data,`Add ${fmt$(amt)} liquidity`);
+    C.lpBusy=false;
+    if(err){toast(err.replace('Not placed','Not added'),'var(--text)');renderSlip(true);return}
+    C.pendingAmt=amt;await poll();await poll(); // the read records the position (and its dollar amount) once
+    toast(`Added <b>${fmt$(amt)}</b>. It earns from bets at midnight.`,'var(--text)');feedKey='x';renderSlip(true);renderFeed();if(S.sheet)setTimeout(closeAll,500);
+  };
+  C.infoHTML=on=>`<div id="ip-chain" ${on?'':'hidden'} style="display:flex;flex-direction:column;gap:12px">
+    <p class="src" style="margin:0">Every number on this page is read from these contracts on a local chain (anvil). Your bets and liquidity are real transactions from <b>${short(cfg.you)}</b>; after each day the page claims your winnings for you.</p>
+    <div class="receipt">${[['Hook',dep.hook],['Market',dep.market],['Pool',pid]].map(([l,a])=>`<div><span>${l}</span><b class="num">${short(a)}</b></div>`).join('')}<div><span>Block</span><b class="num">${C.block.toLocaleString('en-US')}</b></div></div>
+    ${C.txs.length?`<div class="receipt">${C.txs.map(x=>`<div><span>${x.what}</span><b class="num">${x.ok?'block '+x.block.toLocaleString('en-US'):'reverted'}</b></div>`).join('')}</div>`:''}</div>`;
+  async function poll(){
+    if(C.busy)return C.busy;
+    return C.busy=(async()=>{try{
+      const [bn]=await rpc([['eth_blockNumber',[]]]);const n=parseInt(bn.result,16),tag='0x'+n.toString(16),from='0x'+(C.seen+1).toString(16);
+      const need=[];for(let d=0;d<7;d++)if(!C.days[d]||!C.days[d].hasEnd)need.push(d); // all unfinished days: a reload late in the week needs them all
+      const r=await rpc([['eth_getBlockByNumber',[tag,false]],call(dep.hook,enc(SEL.clocks,pid),tag),call(dep.hook,enc(SEL.spot,pid),tag),call(dep.hook,enc(SEL.isInside,pid),tag),
+        call(dep.usdc,enc(SEL.balanceOf,cfg.you),tag),['eth_getStorageAt',[dep.poolManager,'0x'+(BigInt(cfg.stateSlot)+3n).toString(16),tag]],['eth_getStorageAt',[dep.poolManager,cfg.myPosSlot,tag]],
+        ...(n>C.seen?[['eth_getLogs',[{address:dep.poolManager,topics:[TOPIC.swap,pid],fromBlock:from,toBlock:tag}]],['eth_getLogs',[{address:dep.market,topics:[[TOPIC.bet,TOPIC.settled],pid],fromBlock:from,toBlock:tag}]]]:[['eth_chainId',[]],['eth_chainId',[]]]), // no new blocks (paused): no log range
+        ...need.map(d=>call(dep.hook,enc(SEL.getDay,pid,d),tag))]);
+      if(r.some(x=>x.error))throw new Error('read failed');
+      const blk=r[0].result;C.ts=parseInt(blk.timestamp,16);C.block=n;
+      const ck=words(r[1].result);C.clock={start:Number(ck[0]),tLast:Number(ck[1]),cum:i256(ck[2])};
+      const sp=words(r[2].result);C.spotSqrt=Number(sp[0])/Q96;C.spotR=ratio(sp[0]);C.spotTick=Number(i256(sp[1]));
+      C.inside=words(r[3].result)[0]===1n;
+      const bal=Number(words(r[4].result)[0])/1e6;if(Math.abs(bal-S.bal)>0.005){const up=bal>S.bal;S.bal=bal;if(up&&C.seen)bumpBal();else $('bal').textContent=fmt$(S.bal)}
+      C.poolL=BigInt(r[5].result)&((1n<<128n)-1n);
+      const posL=BigInt(r[6].result)&((1n<<128n)-1n),known=S.lps.reduce((a,l)=>a+l.L,0n); // your position, from the chain
+      if(posL>known){const v=(cfg.usdcIs0?2*Number(posL-known)/C.spotSqrt:2*Number(posL-known)*C.spotSqrt)/1e6;S.lps.push({t:(C.ts-start)/HR,amt:C.pendingAmt??Math.round(v),L:posL-known});C.pendingAmt=null}
+      // donate() pays in-range liquidity pro rata, so your share is your L over the pool's L. The page's share formula is
+      // mine$/(POOL_LIQ+mine$), so POOL_LIQ is set to make the two equal; with no position it is the pool's real value
+      const poolUSD=(cfg.usdcIs0?2*Number(C.poolL)/C.spotSqrt:2*Number(C.poolL)*C.spotSqrt)/1e6,myL=S.lps.reduce((a,l)=>a+l.L,0n),mine$=S.lps.reduce((a,l)=>a+l.amt,0);
+      POOL_LIQ=myL>0n?mine$*Number(C.poolL-myL)/Number(myL):Math.max(1,poolUSD);
+      need.forEach((d,i)=>{const x=words(r[9+i].result);if(x[0]===1n)C.days[d]={opened:true,hasClose:x[1]===1n,hasEnd:x[2]===1n,openTick:Number(i256(x[3])),hw:Number(i256(x[4])),openSqrt:x[5],cumClose:i256(x[6])}});
+      // logs need their block times
+      const logs=n>C.seen?[...r[7].result,...r[8].result]:[],nums=[...new Set(logs.filter(l=>!l.blockTimestamp).map(l=>l.blockNumber))]; // anvil puts blockTimestamp on each log
+      const times={};if(nums.length){const tb=await rpc(nums.map(b=>['eth_getBlockByNumber',[b,false]]));tb.forEach((x,i)=>times[nums[i]]=parseInt(x.result.timestamp,16))}
+      const newSettled=[];
+      for(const l of logs){const lt=((l.blockTimestamp?parseInt(l.blockTimestamp,16):times[l.blockNumber])-start)/HR,dat=words(l.data);
+        if(l.topics[0]===TOPIC.swap){const k=Math.floor(lt*4);if(k>=0)C.q[k]=ratio(dat[2])}
+        else if(l.topics[0]===TOPIC.bet){const d=Number(BigInt(l.topics[2])),who='0x'+l.topics[3].slice(26),isTeam=who===team;if(isTeam)C.teamSeen[d]=true;
+          C.bets.push({t:Math.max(d*DAY,lt),day:d,side:dat[0]===1n?'break':'hold',amt:Number(dat[1])/1e6,who:who===you?'you':cfg.names[who]||short(who),mine:who===you,team:isTeam})}
+        else{const d=Number(BigInt(l.topics[2]));C.settled[d]={broke:dat[0]===1n,avgTick:Number(i256(dat[1])),hold:Number(dat[2])/1e6,brk:Number(dat[3])/1e6,toLPs:Number(dat[4])/1e6};newSettled.push(d)}}
+      C.seen=n;C.t=Math.max(0,Math.min(H_END,(C.ts-start)/HR));
+      // feed through the page's own structures
+      const s=sc();s.ev=C.bets.filter(b=>!b.mine&&!b.team).map(b=>({t:b.t,kind:'bet',day:b.day,side:b.side,amt:b.amt,who:b.who})).sort((a,b)=>a.t-b.t);
+      S.mine=C.bets.filter(b=>b.mine).map(b=>({t:b.t,day:b.day,side:b.side,amt:b.amt})).sort((a,b)=>b.t-a.t);
+      for(let h=0;h<=Math.min(168,Math.floor(C.t));h++)s.ratio[h]=C.price(h);
+      const hk=Math.floor(C.t*4);if(hk!==C.marksAt){C.marksAt=hk;s.marks=marks(s).filter(m=>m.t<=C.t)}
+      for(const d of newSettled.sort((a,b)=>a-b)){
+        if(S.mine.some(b=>b.day===d)){const [c]=await rpc([call(dep.market,enc(SEL.claimable,pid,d,cfg.you))]);C.claimable[d]=Number(words(c.result)[0])/1e6;
+          settleDay(d,!C.live);if(C.claimable[d]>0)await tx(dep.market,enc(SEL.claim,pid,d),`Claim day ${d+1}`)} // auto-claim: on mainnet the app sends this one claim() for you
+        else settleDay(d,!C.live)}
+      if(C.fails>=3)toast('Chain is back.','var(--text)');C.fails=0;
+    }catch(e){if(++C.fails===3)toast('Chain offline. Retrying…','var(--text)')}finally{C.busy=null}})();
+  }
+  C.poll=poll;
+  C.drive=o=>fetch('/chain/drive',{method:'POST',body:JSON.stringify(o)}).then(r=>r.json()).then(st=>{C.playing=st.playing;C.speed=st.speed;C.done=st.done});
+  CH=C;
+  for(const k of Object.keys(SC))if(k!==cfg.which)delete SC[k];S.sc=cfg.which;Object.assign(SC[cfg.which],{ev:[],marks:[],quote:'USDC'}); // on this chain it is paired with USDC
+  await poll();
+  await C.drive({});
+  C.live=true;
+  setInterval(poll,250);
+  setInterval(()=>C.drive({}),1000);
+  // the demo bar: a Live chip replaces the Prototype tag; Restart and Jump to can't rewind a chain
+  const tg=$('tagp');tg.outerHTML='<button class="tagp live" id="tagp" aria-label="On chain"><span class="ld"></span><span id="livet">Live</span><span class="lx"> · local chain · block <span id="livebn"></span></span></button>';
+  $('tagp').onclick=e=>openInfo('chain',e.currentTarget);
+  $('restart').hidden=true;$('jump').hidden=true;
+  document.querySelector('.wallet .w').textContent=short(cfg.you)+' ·';
+}
+function chainTick(){ // in frame(): the chain sets the time
+  const C=CH;if(C.playing!==S.playing)setPlay(C.playing);
+  const lt=C.fails>=3?'Offline · retrying':'Live';if($('livet').textContent!==lt)$('livet').textContent=lt;$('livebn').textContent=C.block.toLocaleString('en-US');
+  if(!S.ended&&S.t!==C.t){S.t=C.t;if(C.settled[6]&&!S.ended){weekOver();renderAll(true);return}renderAll(false)}
+  else if(S.justBet&&performance.now()-S.justBet<1500)renderSlip(false);
+}
+
+/* ---------- loop ---------- */
+function setPlay(on){S.playing=on;$('play').setAttribute('aria-label',on?'Pause':'Play');$('play').querySelector('[data-ic="pause"]').classList.toggle('off',!on);$('play').querySelector('[data-ic="play"]').classList.toggle('off',on)}
+function renderAll(force){renderScore();renderDays();renderFeed();renderSlip(force);renderRail();drawChart()}
+let last=performance.now(),railTick=0;
+function frame(now){
+  const dt=Math.max(0,Math.min(0.1,(now-last)/1000));last=now;
+  if(CH){chainTick();requestAnimationFrame(frame);return}
+  if(S.playing&&!S.ended){const prev=S.t;S.t=Math.min(H_END,S.t+dt*HOURS_PER_SEC[S.speed]);
+    for(let d=0;d<7;d++){if(prev<(d+1)*DAY&&S.t>=(d+1)*DAY)settleDay(d,false)}
+    if(S.t>=H_END){weekOver()}renderAll(false)}
+  else if(S.justBet&&now-S.justBet<1500)renderSlip(false);
+  requestAnimationFrame(frame);
+}
+function restart(t,keep){
+  $('toasts').innerHTML='';t=Math.max(0,Math.min(H_END,t||0));S.t=t;S.ended=false;S.res=[];S.tip=null;S.yl=null;feedKey='';renderScore.w='';renderRead.k='';renderDays.k='';renderPbar.k='';S.justBet=0;
+  if(CH){/* bets, liquidity and the balance come from the chain */}
+  else{if(keep){S.mine=S.mine.filter(b=>b.t<=t);S.lps=S.lps.filter(l=>l.t<=t)}else{S.mine=[];S.lps=[]}
+  S.bal=1000-S.mine.reduce((a,b)=>a+b.amt,0)-S.lps.reduce((a,l)=>a+l.amt,0);}
+  for(let d=0;d<7;d++)if((d+1)*DAY<=t&&(!CH||CH.settled[d]))settleDay(d,true);
+  $('bal').textContent=fmt$(S.bal);closeAll();renderJump();setPlay(true);if(t<H_END&&S.view!=='today')setView('today');
+  if(t>=H_END){weekOver()}renderAll(true);
+}
+$('restart').onclick=()=>restart(0);
+$('play').onclick=()=>{if(CH){if(!S.ended)CH.drive({playing:!S.playing}).then(()=>setPlay(CH.playing));return}if(S.ended){restart(0);return}setPlay(!S.playing)};
+$('speed').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.speed=+b.dataset.v;if(CH)CH.drive({speed:S.speed});$('speed').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('role').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.role=b.dataset.v;$('role').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderSlip(true)});
+$('jump').onchange=e=>{if(e.target.value==='')return;const v=+e.target.value;restart(v,true);if(v<H_END)setPlay(false);e.target.value=''};
+window.addEventListener('resize',()=>drawChart());
+function openCase(){const c=cases(),a=c.find(([l])=>l.includes('awake morning'))||c.find(([l])=>l.includes('bets open'));return a?a[1]:0}
+$('ib').onclick=e=>openInfo('rules',e.currentTarget);$('rsrc').onclick=e=>openInfo('read',e.currentTarget);
+(async function boot(){
+  if(location.protocol.startsWith('http')&&!/[?&]offline/.test(location.search)){
+    try{const r=await fetch('/chain/config');if(r.ok)await chainStart(await r.json())}catch(e){CH=null}}
+  if(!CH&&SC[QP.get('sc')])S.sc=QP.get('sc');
+  if(CH){restart(CH.t);setPlay(CH.playing)}
+  else{const CASE={awake:'awake morning',open:'bets open',paused:'bets paused',final:'final 6 hours',wild:'wild day settles',over:'Week over',sheet:'awake morning'},q=CASE[QP.get('case')],c=q&&cases().find(([l])=>l.includes(q));
+    restart(c?c[1]:openCase());if(QP.has('pause')&&!S.ended)setPlay(false);
+    if(QP.get('case')==='sheet'){S.side='break';S.mine.unshift({t:S.t,day:dayOf(S.t),side:'hold',amt:50});S.bal-=50;$('bal').textContent=fmt$(S.bal);renderAll(true);if(innerWidth<=900)openSheet()}}
+  requestAnimationFrame(frame);
+})();
+if(!QP.has('quiet'))setTimeout(()=>{let seen=false;try{seen=localStorage.getItem('hob-read-intro')==='1';localStorage.setItem('hob-read-intro','1')}catch(e){}
+  if(!seen)toast('New here? Read a day in 3 steps.','var(--text)','intro',{label:'Show me',fn:()=>openInfo('read',$('rsrc'))},9000)},1200);
+</script>

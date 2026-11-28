@@ -1,0 +1,32 @@
+PROJECT NAME
+Volatus: Hold or Break
+
+ONE LINE
+A daily Hold-or-Break market on every new token's launch week. The losing side pays the winners and the pool's LPs.
+
+PROJECT DESCRIPTION (FULL)
+
+Every new token needs liquidity on day one. But launch pools are where liquidity providers (LPs) get hurt most. The price swings hard, and the pool keeps selling the LP's tokens as the price rises, or buying more as it falls. Meanwhile traders bet on launches all day, and none of that money reaches the LPs. A day-old token also has nothing to bet with: no perps, no options, and no way to short it.
+
+Hold or Break gives every launch a daily question: will the price stay inside the band where LPs keep up with just holding (Hold), or leave it (Break)?
+
+How it works:
+1. A new token launches on Uniswap v4 with the Hold or Break hook.
+2. Every midnight, the hook sets today's band from the pool's own fees yesterday. More fees mean a wider band. No outside price feed is needed.
+3. Anyone bets Hold or Break until 18:00. Bets pause while the price is outside the band, because a Break bet placed out there is nearly free money.
+4. The token team puts $5k on Hold every day. A calm launch is what it wants anyway.
+5. The pool's own average price from 18:00 to 24:00 decides the day, so a single push can't.
+6. The losing side pays 70% to the winners and 30% to the pool's LPs. The hook pays the LPs through the pool itself, with donate().
+7. Seven days, seven rounds. Every day is a fresh bet, so the week never goes dead after day one.
+
+How a trader reads a day. Big days come in runs. In real launches, after a day that broke, the next day broke about 6 in 10 times; after a calm day, about 1 in 10. A coin that is already swinging, or past halfway to an edge, by early morning breaks far more often. The app shows this as a live Read ("21 of 33 days like this broke") and puts each payout next to its fair price, so the decision is two numbers side by side.
+
+What we found in real data. We replayed the first week of 36 token launches on Uniswap (Base) under these rules, 252 days in total. 18% of days broke. Break bets placed while the price was inside the band won 8% of the time; bets placed outside it won 90%, which is why bets pause outside. Our sample comes from pools that still trade today, so launches that died are under-represented. We say so openly.
+
+Why a hook. The hook does three jobs that need to sit inside the pool: it sets each day's band from the pool's own fee counters, it keeps the pool's own average price for settlement, and it pays LPs by donating into the pool. It only works on pools created with the hook, which fits launches, since launch pools are always new.
+
+Honest limits. Payouts are pool-style, so they move until bets close. Pushing the price to win Break is made harder (6-hour average, a cap on Break bets, swap fees on every push), not impossible. The pool must pair the token with the betting token (USDC). It is a local and testnet prototype.
+
+PROJECT DESCRIPTION (SHORT)
+
+Launch pools hurt liquidity providers most, while traders bet on launches all day and none of it reaches LPs. Hold or Break is a Uniswap v4 hook that runs a daily market on every new token's launch week: will the price stay inside the band where LPs keep up with holding, or break out? The band comes from the pool's own fees, the pool's own 6-hour average price settles each day, and the losing side pays 70% to the winners and 30% to the LPs through donate(). The team bets Hold daily; traders read the day and bet. In 36 real Base launches, 18% of days broke, and Break bets placed outside the band won 90%, so bets pause there.

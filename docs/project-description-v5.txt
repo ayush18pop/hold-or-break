@@ -1,0 +1,32 @@
+PROJECT NAME
+Volatus: Hold or Break
+
+ONE LINE
+Polymarket for token launches. The team bets the price holds. If it breaks, the team's losing bet pays the LPs.
+
+PROJECT DESCRIPTION (FULL)
+
+Every new token needs liquidity on day one. But launch pools are where liquidity providers (LPs) get hurt most. The price swings hard, and the pool keeps selling the LP's tokens to buyers as the price rises, or buying more as it falls. By the end of the week, the LP often holds less value than if they had simply held their tokens. Meanwhile, traders already bet on launches all day, and none of that money reaches the LPs.
+
+Hold or Break turns that betting into protection for LPs.
+
+How it works:
+1. A new token launches on Uniswap v4 with the Volatus hook.
+2. The hook draws a band: the price range where LPs keep up with simply holding. The pool's own fees set its width, so no outside price feed is needed.
+3. A betting market opens for launch week: will the price Hold (end inside the band) or Break (end outside it)?
+4. The token team bets Hold in USDC. A calm launch is what it wants anyway.
+5. Traders bet Break. They like betting on big moves.
+6. Every LP who deposits gets free Break tickets, handed out by the hook at deposit time.
+7. After a week, the hook settles the market on the pool's own average price over the final hours, so a last-minute push can't decide it.
+8. If the price holds, the team wins the traders' bets, so its launch liquidity can pay for itself.
+9. If the price breaks, the team's losing bet pays the LPs and the traders who bet Break.
+
+What we found in real data. We backtested the first week of 42 token launches on Uniswap (Base) from 2026. In 26% of them, LPs ended the week behind simply holding, by a median of 32%. All of those were pumps, not crashes: tokens that rose 6x to 200x while the pool sold the LPs' tokens on the way up. So in this data, the team only pays out after its own token has already gone up, which is when it can best afford it. Our sample comes from today's largest pools, so launches that crashed are under-represented. We say so openly and plan to rerun on every Base launch.
+
+Why a hook. The hook does three jobs that need to sit inside the pool: it hands LPs their tickets when they deposit, it closes sign-ups before the end so nobody joins once the outcome is obvious, and it settles the market on the pool's own price. It only works on pools created with the hook, which fits launches, since launch pools are always new.
+
+Honest limits. Protection covers the launch week only. Payouts are limited to what the team bet. Version one covers full-range positions. It is a testnet prototype.
+
+PROJECT DESCRIPTION (SHORT)
+
+Launch pools hurt liquidity providers most, while traders already bet on launches all day. Hold or Break is a Uniswap v4 hook that opens a betting market on every new token launch: will the price hold inside the band where LPs keep up with holding, or break out of it? The token team bets Hold, traders bet Break, and every LP gets free Break tickets when they deposit. If the launch stays calm, the team wins the traders' bets. If it breaks, the team's losing bet pays the LPs. In 42 real 2026 launches on Base, 26% broke the band, all on pumps.

@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hold or Break</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: a live-match page. Score strip + price-vs-band chart (focal) on the left, the bet slip as the one action home on the right (pinned bar on phones), live commentary below. Single dark look, deliberately. */
+:root{
+  --page:#0d0f13; --card:#14171d; --raised:#1b1f27; --line:#272c36; --line2:#323846;
+  --text:#eef0f4; --muted:#98a0ae; --faint:#646b78;
+  --hold:#35d49a; --hold-soft:rgba(53,212,154,.13); --hold-ink:#06261a;
+  --brk:#ff6b3d; --brk-soft:rgba(255,107,61,.14); --brk-ink:#2b0d03;
+  --f-head:"Space Grotesk",ui-sans-serif,system-ui,sans-serif;
+  --f-body:"Inter",ui-sans-serif,system-ui,-apple-system,sans-serif;
+  --ease-out:cubic-bezier(.23,1,.32,1); --ease-io:cubic-bezier(.77,0,.175,1);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{background:var(--page)}
+body{margin:0;color:var(--text);font:400 14px/1.45 var(--f-body);-webkit-font-smoothing:antialiased;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 120px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:40;background:var(--page)}
+.num{font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+button:active:not(:disabled){transform:scale(.97)}
+button{transition:transform .12s var(--ease-out),background-color .15s var(--ease-out),opacity .15s var(--ease-out)}
+.wrap{max-width:1180px;margin:0 auto}
+.lbl{font:600 11px/1.2 var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+
+/* Prototype controls (not product UI) */
+.demo{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-bottom:1px dashed var(--line2);font-size:12px;color:var(--muted)}
+.demo .tagp{font:600 10px/1 var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--faint);border:1px dashed var(--line2);padding:5px 7px;border-radius:6px}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:2px}
+.seg button{height:26px;padding:0 10px;border-radius:6px;color:var(--muted);font-size:12px;font-weight:500}
+.seg button[aria-pressed="true"]{background:var(--raised);color:var(--text)}
+.demo select{height:30px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:0 8px;font:500 12px var(--f-body)}
+.ctl{height:30px;min-width:30px;padding:0 10px;border-radius:8px;background:var(--card);border:1px solid var(--line);color:var(--text);font-size:12px;font-weight:500}
+.demo .sp{flex:1}
+
+/* Header */
+header{display:flex;align-items:center;gap:16px;padding:14px 0}
+.logo{font:700 18px/1 var(--f-head);letter-spacing:-.02em;white-space:nowrap;display:flex;align-items:center;gap:8px}
+.logo i{width:18px;height:18px;border-radius:5px;background:linear-gradient(180deg,var(--brk) 0 34%,var(--hold) 34% 66%,var(--brk) 66%);display:inline-block}
+.rail{display:flex;gap:8px;overflow-x:auto;flex:1;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.lchip{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);white-space:nowrap;font-size:13px}
+.lchip[aria-current="true"]{border-color:var(--line2);background:var(--raised)}
+.lchip b{font-weight:600}
+.lchip .x{color:var(--muted)}
+.lchip .v{font:700 10px/1 var(--f-body);letter-spacing:.06em}
+.lchip .v.h{color:var(--hold)} .lchip .v.b{color:var(--brk)}
+.wallet{height:36px;padding:0 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;gap:8px;font-size:13px;white-space:nowrap}
+.wallet .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+
+/* Main grid */
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px}
+.main{display:flex;flex-direction:column;gap:16px;min-width:0}
+
+/* Score strip */
+.score{padding:16px 20px 0;display:grid;grid-template-columns:1fr auto;gap:4px 16px;align-items:end}
+.score .who{display:flex;align-items:center;gap:10px;grid-column:1/-1}
+.tok{width:28px;height:28px;border-radius:50%;background:var(--raised);border:1px solid var(--line2);display:grid;place-items:center;font:700 12px var(--f-head)}
+.who h1{font:600 16px/1.2 var(--f-head);margin:0}
+.phase{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.phase .live{width:6px;height:6px;border-radius:50%;background:var(--text)}
+.verdict{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.verdict .now{font-size:13px;color:var(--muted)}
+.verdict .big{font:700 40px/1 var(--f-head);letter-spacing:-.02em;transition:color .3s var(--ease-out)}
+.big.h{color:var(--hold)} .big.b{color:var(--brk)}
+.px{text-align:right}
+.px .x{font:600 28px/1 var(--f-head);letter-spacing:-.01em}
+.px .sub{font-size:12px;color:var(--muted)}
+.why{grid-column:1/-1;font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;min-height:20px}
+.ibtn{width:18px;height:18px;border-radius:50%;border:1px solid var(--line2);color:var(--muted);font:600 11px/16px var(--f-body);text-align:center;flex:none}
+
+/* Chart */
+.chartbox{position:relative;height:340px;margin:8px 8px 0}
+canvas{display:block;width:100%;height:100%;touch-action:pan-y}
+.readout{position:absolute;top:6px;left:12px;font-size:12px;color:var(--muted);pointer-events:none}
+.readout b{color:var(--text);font-weight:600}
+.timeline{display:flex;justify-content:space-between;gap:8px;padding:10px 20px 16px;border-top:1px solid var(--line);margin-top:4px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.timeline span{display:inline-flex;align-items:center;gap:6px}
+.timeline i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.timeline .done{color:var(--faint);text-decoration:line-through}
+
+/* Feed */
+.feed{padding:16px 20px}
+.feed-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.feed-head h2{font:600 14px var(--f-head);margin:0}
+.feed ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.feed li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);animation:fin .28s var(--ease-out)}
+.feed li:first-child{border-top:0}
+@keyframes fin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.av{width:28px;height:28px;border-radius:50%;background:var(--raised);display:grid;place-items:center;font:600 11px var(--f-body);color:var(--muted)}
+.av.sys{background:transparent;border:1px dashed var(--line2)}
+.feed .t{font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.feed .t b{font-weight:600}
+.feed .when{font-size:12px;color:var(--faint);white-space:nowrap}
+.sideH{color:var(--hold);font-weight:600} .sideB{color:var(--brk);font-weight:600}
+.more{font-size:12px;color:var(--muted);padding:8px 0 0}
+
+/* Slip (the one action home) */
+.slip{padding:16px;display:flex;flex-direction:column;gap:14px;position:sticky;top:12px}
+.slip h2{font:600 14px var(--f-head);margin:0;display:flex;justify-content:space-between;align-items:center}
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.side{border-radius:12px;padding:12px;text-align:left;border:1px solid var(--line);background:var(--raised);display:flex;flex-direction:column;gap:2px;min-height:68px}
+.side .n{font:700 15px/1.1 var(--f-head);letter-spacing:.02em}
+.side .p{font-size:12px;color:var(--muted)}
+.side.h .n{color:var(--hold)} .side.b .n{color:var(--brk)}
+.side.h[aria-pressed="true"]{border-color:var(--hold);background:var(--hold-soft)}
+.side.b[aria-pressed="true"]{border-color:var(--brk);background:var(--brk-soft)}
+.amt{display:flex;flex-direction:column;gap:8px}
+.amt .row{display:flex;align-items:center;gap:8px;background:var(--raised);border:1px solid var(--line);border-radius:12px;padding:0 12px;height:48px}
+.amt .row span{color:var(--muted);font-size:18px}
+.amt input{flex:1;min-width:0;background:none;border:0;color:var(--text);font:600 20px var(--f-head);outline:none}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.chips button{height:30px;border-radius:8px;background:var(--raised);border:1px solid var(--line);font-size:12px;color:var(--muted);font-weight:500}
+.receipt{display:flex;flex-direction:column}
+.receipt div{display:flex;justify-content:space-between;padding:6px 0;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
+.receipt div:first-child{border-top:0}
+.receipt b{color:var(--text);font-weight:600}
+.cta{height:48px;border-radius:12px;font:600 15px var(--f-body);width:100%}
+.cta.h{background:var(--hold);color:var(--hold-ink)} .cta.b{background:var(--brk);color:var(--brk-ink)}
+.cta.n{background:var(--text);color:var(--page)}
+.cta:disabled{background:var(--raised);color:var(--faint);cursor:not-allowed}
+.note{font-size:12px;color:var(--muted);min-height:16px}
+.note.err{color:var(--brk)}
+.note:empty{display:none}
+.pos{display:flex;flex-direction:column;gap:6px}
+.pos .it{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:8px 10px;border-radius:10px;background:var(--raised)}
+.pos .it .r{text-align:right}
+.pos .it small{display:block;color:var(--faint);font-size:11px}
+.lpcard{display:flex;flex-direction:column}
+.lpcard div{display:flex;justify-content:space-between;padding:7px 0;font-size:13px;color:var(--muted);border-top:1px solid var(--line)}
+.lpcard div:first-child{border-top:0}
+.lpcard b{color:var(--text);font-weight:600}
+.ticket{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1px dashed var(--brk);background:var(--brk-soft);font-size:13px}
+.ticket b{color:var(--brk)}
+
+/* Phone pinned bar + sheet */
+.pbar{display:none}
+.scrim{position:fixed;inset:0;background:rgba(5,6,9,.62);z-index:50;opacity:0;pointer-events:none;transition:opacity .25s var(--ease-out)}
+.scrim.on{opacity:1;pointer-events:auto}
+
+/* Toast */
+.toasts{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:60;display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none}
+.toast{pointer-events:auto;max-width:340px;background:var(--raised);border:1px solid var(--line2);border-radius:12px;padding:10px 12px 10px 14px;font-size:13px;display:flex;gap:10px;align-items:center;box-shadow:0 12px 32px rgba(0,0,0,.45);animation:tin .3s var(--ease-out)}
+.toast .k{width:8px;height:8px;border-radius:50%;flex:none}
+.toast button{color:var(--faint);font-size:16px;line-height:1;padding:2px 4px}
+@keyframes tin{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+
+/* Result sheet */
+.result{position:fixed;left:50%;top:50%;z-index:55;width:min(420px,calc(100vw - 32px));transform:translate(-50%,-48%) scale(.96);opacity:0;pointer-events:none;
+  background:var(--card);border:1px solid var(--line2);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:16px;transition:transform .32s var(--ease-out),opacity .25s var(--ease-out)}
+.result.on{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1)}
+.stamp{font:700 56px/1 var(--f-head);letter-spacing:-.02em;clip-path:inset(0 100% 0 0)}
+.result.on .stamp{animation:wipe .6s .1s var(--ease-out) forwards}
+@keyframes wipe{to{clip-path:inset(0 0 0 0)}}
+.result .line{font-size:15px;color:var(--muted)}
+.result .line b{color:var(--text)}
+.split{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--raised)}
+.split i{display:block;height:100%}
+.splitk{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.mine{display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px;border-radius:12px;background:var(--raised)}
+.mine .v{font:700 28px var(--f-head)}
+.result .alt{font-size:13px;color:var(--muted);text-align:center;text-decoration:underline;text-underline-offset:3px}
+
+/* Info sheet */
+.info{position:fixed;left:50%;top:50%;z-index:55;width:min(400px,calc(100vw - 32px));transform:translate(-50%,-48%) scale(.96);opacity:0;pointer-events:none;background:var(--card);border:1px solid var(--line2);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:12px;transition:transform .25s var(--ease-out),opacity .2s var(--ease-out)}
+.info.on{opacity:1;pointer-events:auto;transform:translate(-50%,-50%) scale(1)}
+.info h3{font:600 16px var(--f-head);margin:0}
+.info p{margin:0;font-size:13px;color:var(--muted)}
+.info .lpcard div{font-size:13px}
+
+@media (max-width:900px){
+  .demo{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:8px 0}
+  .demo::-webkit-scrollbar{display:none}
+  .demo>*{flex:none}
+  .demo .sp{display:none}
+  header{flex-wrap:wrap;row-gap:10px;padding:12px 0}
+  .logo{flex:1}
+  .rail{order:3;flex:0 0 100%}
+  .who{flex-wrap:wrap;row-gap:2px}
+  .who .phase{flex-basis:100%;padding-left:38px}
+  .score{padding:14px 16px 0}
+  .feed{padding:14px 16px}
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .slip.desk{display:none}
+  .chartbox{height:260px}
+  .verdict .big{font-size:32px}
+  .px .x{font-size:22px}
+  .wallet .w{display:none}
+  .pbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:45;gap:8px;background:var(--page);border-top:1px solid var(--line);
+    padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+  .pbar > button{flex:1;height:52px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+  .pbar .n{font:700 14px/1 var(--f-head)} .pbar .p{font-size:11px;opacity:.8}
+  .pbar .h{background:var(--hold);color:var(--hold-ink)} .pbar .b{background:var(--brk);color:var(--brk-ink)} .pbar .n1{background:var(--text);color:var(--page)}
+  .pbar button:disabled{background:var(--raised);color:var(--faint)}
+  .sheet{position:fixed;left:0;right:0;top:auto;bottom:0;z-index:55;max-height:86vh;overflow:auto;border-radius:20px 20px 0 0;border:1px solid var(--line2);border-bottom:0;
+    transform:translateY(100%);transition:transform .32s var(--ease-out);padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+  .sheet.on{transform:none}
+  .sheet .grab{width:36px;height:4px;border-radius:2px;background:var(--line2);margin:-4px auto 0}
+  .toasts{left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));align-items:stretch}
+  .toast{max-width:none}
+  header{gap:10px}
+  .demo .lab{display:none}
+}
+@media (min-width:901px){ .sheet{display:none} }
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important} .stamp{clip-path:none!important}}
+</style>
+
+<div class="wrap">
+  <div class="demo" aria-label="Prototype controls">
+    <span class="tagp">Prototype</span>
+    <span class="lab">View as</span>
+    <div class="seg" id="role">
+      <button data-v="trader" aria-pressed="true">Trader</button><button data-v="lp" aria-pressed="false">LP</button><button data-v="team" aria-pressed="false">Team</button>
+    </div>
+    <span class="sp"></span>
+    <select id="jump" aria-label="Jump to a moment">
+      <option value="">Jump to…</option>
+      <option value="2">Launch day (LP sign-up open)</option>
+      <option value="70">Day 3 (bets open)</option>
+      <option value="130">Day 6 (bets closed)</option>
+      <option value="163">Final 6 hours</option>
+      <option value="168">Settled</option>
+    </select>
+    <button class="ctl" id="play" aria-label="Pause">❚❚</button>
+    <div class="seg" id="speed"><button data-v="1" aria-pressed="true">1×</button><button data-v="3" aria-pressed="false">3×</button></div>
+    <button class="ctl" id="restart">Restart</button>
+  </div>
+
+  <header>
+    <div class="logo"><i></i>Hold or Break</div>
+    <nav class="rail" id="rail" aria-label="Live launches"></nav>
+    <div class="wallet"><span class="dot"></span><span class="w">0x7a…e1 ·</span><span class="num" id="bal">$1,000</span></div>
+  </header>
+
+  <div class="grid">
+    <div class="main">
+      <section class="card" aria-label="Launch">
+        <div class="score">
+          <div class="who"><span class="tok" id="tokA">C</span><h1 id="title">CAT launch</h1><span class="phase" id="phase"><span class="live"></span>Day 1 of 7</span></div>
+          <div class="verdict"><span class="now" id="nowlbl">If it ended now</span><span class="big h" id="verdict">HOLD</span></div>
+          <div class="px"><div class="x num" id="px">1.00×</div><div class="sub">of launch price</div></div>
+          <div class="why" id="why"></div>
+        </div>
+        <div class="chartbox"><canvas id="cv" aria-label="Price against the band"></canvas><div class="readout" id="ro"></div></div>
+        
+      </section>
+
+      <section class="card feed" aria-label="Live">
+        <div class="feed-head"><h2>Live</h2><span class="lbl num" id="bettors">0 bettors</span></div>
+        <ul id="feed"></ul>
+        <div class="more" id="feedmore"></div>
+      </section>
+    </div>
+
+    <aside class="card slip desk" id="slipDesk" aria-label="Your action"></aside>
+  </div>
+</div>
+
+<div class="pbar" id="pbar"></div>
+<div class="scrim" id="scrim"></div>
+<div class="card slip sheet" id="sheet" role="dialog" aria-label="Your action"></div>
+<div class="result" id="result" role="dialog" aria-label="Result"></div>
+<div class="info" id="info" role="dialog" aria-label="How it settles"></div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+const DATA = {"pump":{"ticker":"PANGEA","quote":"ETH","closes":[0.000164412399,0.000468141453,0.000477081431,0.000375679758,0.000949024605,0.00227997363,0.002076059715,0.002246164313,0.002059339917,0.00196117001,0.001799311925,0.001885648877,0.00166041073,0.001857230395,0.001869720904,0.001789609205,0.001385413466,0.001465771243,0.001521276068,0.001569154464,0.001186749448,0.00108331053,0.001292483071,0.001658597791,0.001503829817,0.001607494393,0.001348074837,0.001668151507,0.001403699791,0.001528962111,0.001403088832,0.001261469184,0.00110977203,0.000996388281,0.00095377036,0.001230651902,0.001259930897,0.001288698606,0.001083958707,0.001188547794,0.00105848942,0.000978196201,0.001111245289,0.001091327574,0.001272482729,0.001295867758,0.00124722922,0.001104497677,0.001102783434,0.001068401759,0.001123611968,0.000760141077,0.000617949303,0.00055472012,0.000384155672,0.000524956781,0.000562163139,0.000569611986,0.0005730367,0.0006210621,0.000640655692,0.000613947093,0.000569451532,0.000572346084,0.000575792828,0.000814615195,0.000816620362,0.00090501237,0.001117819016,0.001121389445,0.000940061959,0.000872162662,0.000901022413,0.001108254485,0.001403433064,0.001213360701,0.001228022345,0.001238514318,0.001706860085,0.001621432171,0.002217448391,0.002083414765,0.001913967022,0.00196045647,0.001885716666,0.0018647098,0.001748914804,0.001720998339,0.001751718777,0.001749645086,0.001851615076,0.001878538761,0.002141553149,0.002178485166,0.002101103489,0.00221273709,0.002392090854,0.001993040214,0.002051605912,0.002276918169,0.002815836682,0.00266231749,0.002289723011,0.002218186385,0.002510565536,0.002440120061,0.002138678493,0.002050770197,0.002113101347,0.002108612529,0.002112376808,0.002014384025,0.002300034752,0.002347267214,0.002571469696,0.00264544668,0.002589463811,0.002361664857,0.002135935945,0.001996348079,0.002156031845,0.002051962736,0.002043873459,0.002086001569,0.002011845646,0.001926896288,0.001684952028,0.001737356471,0.001712564867,0.001761735108,0.001857615803,0.001807527134,0.001884027833,0.001932749857,0.001831604999,0.001824382369,0.001750484037,0.001680948082,0.001669321116,0.001698168854,0.00156553067,0.001484787831,0.001456026495,0.001458707441,0.001616359175,0.001663003938,0.001589929512,0.001691347566,0.001838243262,0.001895322104,0.001910306113,0.002003932677,0.002000606062,0.002105093968,0.002473737284,0.002553937181,0.00245859236,0.002323217164,0.002323417539,0.002301327278,0.002247617755,0.002194565581,0.00219020089,0.002313092343,0.002377231578,0.002302212543,0.00221432418,0.002148770512,0.002028841728],"vols":[141927.91,262666.1,92722.03,43960.59,243536.58,495628.4,511665.08,128464.05,85244.46,74396.56,27931.47,25929.17,10682.22,14693.91,16751.92,16270.06,23510.41,18011.74,5183.05,12818.19,24252.71,25848.69,23307.83,38353.02,37418.86,63817.49,14915.26,61583.05,24268.15,12303.44,10246.81,8461.82,21435.49,8238.28,8797.38,27319.87,15541.14,3663.82,12414.62,5850.81,13325.11,13222.67,7809.17,5694.81,25223.21,5455.49,6134.37,4538.43,7791.94,3702.83,7431.04,56651.69,19048.75,9149.9,12329.96,30390.1,6730.23,4279.1,6518.8,14817.56,4272.93,3751.11,2785.62,885.49,2187.06,13457.43,7539.21,16078.08,40279.78,14208.67,15991.99,12900.72,9227.34,8986.26,69914.49,24195.33,9501.92,2759.7,24638.86,32164.08,69150.68,51306.86,35914.05,12959.78,6589.75,371.84,2282.13,1397.47,2433.2,1099.51,5284.51,3054.75,17588.16,54980.15,33967.02,7580.8,27677.47,42790.42,19749.87,30117.33,77840.57,30834.89,10303.97,5318.64,9280.03,10108.83,18484.66,3844.36,2066.46,3362.77,1210.97,8936.4,16486.11,6356.39,35889.19,47223.18,4762.92,10329.07,15819.1,22450.22,13457.06,12277.62,17756.91,51702.27,1971.27,2982.51,15323.11,21097.17,657.43,2653.49,2054.41,1668.2,2940.11,3598.05,15280.7,194.77,1837.19,2648.5,3430.77,2373.96,3833.64,5095.25,12683.55,4592.02,11539.99,3894.94,10758.66,5475.31,6346.9,16828.85,4868.44,15285.04,14504.5,3248.49,20411.26,18093.01,3012.27,4300.37,10.15,1379.53,1127.83,1133.94,4468.49,2534.03,4995.11,8621.48,3139.83,1986.69,2887.0],"fTotal":0.1,"seed":7,"created":"2026-10-21","pool":"0xfd3272623e21c9ef661119d582b4c13ec4a0243e6f7bc13452fe57bee9304a59"},"close":{"ticker":"AXIS","quote":"USDC","closes":[0.279354663788,0.272973700372,0.281331006765,0.276515027344,0.273323703222,0.268434737659,0.273404932562,0.276657744782,0.282825964962,0.279358299542,0.276751615522,0.269649748768,0.267457462446,0.263239503083,0.251800088371,0.256064128776,0.259645228842,0.257283179512,0.258821297708,0.256026028027,0.273595276884,0.324441341789,0.36023219266,0.342829151364,0.334955970212,0.323013182355,0.332198868595,0.329204307819,0.313082445383,0.290927071137,0.293441662096,0.269439940932,0.258927052167,0.255451632443,0.269003742348,0.27101144929,0.271590892451,0.264777386182,0.262975471842,0.273944164809,0.27020405472,0.278458445878,0.276514748156,0.282418777839,0.292589207784,0.283785325638,0.25671471585,0.243933571553,0.245141219032,0.255466308251,0.252477312301,0.24424577382,0.247727402828,0.244071087098,0.255507914444,0.254008716833,0.251229149712,0.266983077342,0.265857391864,0.293053961728,0.259063600156,0.259682115443,0.257604220283,0.259450623804,0.261258649201,0.26351800861,0.258967460398,0.259912844366,0.29381935362,0.276019682325,0.28546412401,0.285971616185,0.26448715499,0.276235518323,0.27934020134,0.252077762964,0.258374817478,0.256746107364,0.263343858289,0.264649077542,0.2597312018,0.254406609357,0.260930176149,0.260672257451,0.260999572622,0.259231477103,0.259843070321,0.261462546417,0.263434358254,0.262842766309,0.26724706567,0.267081420773,0.265874869757,0.263629177662,0.255691256676,0.251991031423,0.252848063237,0.262342488108,0.269695120465,0.267770643739,0.263526717232,0.257736693605,0.256544083109,0.254515711577,0.255673718781,0.255721971559,0.255861813525,0.255137567589,0.257309719102,0.260121561258,0.259929105308,0.255422781555,0.2559615813,0.257188539858,0.255739818928,0.259831921696,0.261593923096,0.24319911386,0.229127316795,0.222741097406,0.223761664595,0.226393414885,0.225207850179,0.223013023055,0.223872160366,0.222758720657,0.222690835393,0.22598488798,0.215003406778,0.219313319989,0.213760783823,0.216293987016,0.202748175162,0.186741805565,0.185654316672,0.171600260583,0.169173274014,0.171488782804,0.174496615208,0.182687157773,0.18452404237,0.181340022848,0.169502048563,0.16018403003,0.153263466824,0.150073880541,0.147111770312,0.142997119294,0.143657688475,0.141433121641,0.138558377409,0.134502278403,0.136957525193,0.142288356195,0.147326299285,0.141009244013,0.144905843969,0.144544933671,0.142282948829,0.144092190887,0.143335118404,0.147710136671,0.138885563949,0.14140468066,0.140350648829,0.142253912489,0.14688793414,0.129083305076,0.131534961535],"vols":[234742.04,85377.33,233603.38,650675.17,1181944.36,1492287.22,1625728.52,969259.17,2129492.01,2709038.88,4247739.97,4993466.85,313075.73,35039.64,33009.47,23280.82,23704.12,11803.16,20806.35,11147.74,28013.51,149772.07,423471.67,440319.13,234477.64,182081.56,49994.18,112531.6,247339.09,566308.71,95209.02,106278.63,187322.53,192083.49,125175.8,78024.21,65655.57,36961.91,33963.58,52666.81,125539.44,19526.12,23010.34,25378.5,18838.75,34702.85,82193.35,70695.11,53264.98,7047.97,4302.75,17214.11,10652.83,7256.12,41047.14,113247.33,74873.51,109157.69,127798.11,141560.77,132438.96,114534.66,104055.37,73972.12,67378.75,93492.62,80704.38,63108.81,144202.17,144052.49,316354.69,157431.25,561390.36,237309.54,93039.86,709955.44,117532.69,86497.52,171833.4,158428.31,171447.79,158253.06,187249.28,708509.91,480320.48,560204.12,408017.16,466164.6,436472.83,469134.06,429005.58,397637.12,459974.48,329396.57,284283.46,342191.18,270936.82,440133.49,271199.48,201289.91,230086.36,291932.47,172120.43,264569.75,485586.72,383027.32,575182.9,433324.59,118056.37,137619.66,133457.04,74725.76,87625.63,66805.29,24755.31,42092.96,99366.78,186167.13,470866.82,486838.9,372615.36,66015.69,122409.42,217242.89,337753.33,571475.92,145842.97,110597.12,550207.96,1460272.28,632921.71,723736.17,1601939.39,1316359.69,875639.71,790921.38,448594.73,164528.6,93157.04,37709.75,35403.91,83964.03,117067.75,355027.0,545144.48,1427728.83,1442842.63,2262197.03,2479144.28,2918260.47,3953097.29,8133688.64,1200323.78,1006811.93,131827.95,112863.1,52136.54,32485.5,21815.51,21540.36,33815.32,29917.74,56242.24,61726.83,23967.6,22086.27,71078.19,52574.59,64922.44],"fTotal":0.1,"seed":11,"created":"2026-10-23","pool":"0xe1bfc5ada1125718b53b2affc638ba9981f6070f"},"calm":{"ticker":"vAPI","quote":"ETH","closes":[0.050883391796,0.075493670803,0.075112800798,0.100884416516,0.094945051383,0.115799947897,0.137058807727,0.115596088354,0.101406126082,0.090878547283,0.088883217305,0.08609432016,0.083527359798,0.088471674278,0.114226595118,0.126895400072,0.13605899081,0.091368915116,0.091788502471,0.094058112996,0.093782344127,0.094524651122,0.093991176801,0.094625773969,0.098289524388,0.100779246252,0.082189011497,0.087369849823,0.094140436645,0.092514400249,0.091305515103,0.079667186255,0.079273243099,0.071965027777,0.070571861277,0.068600982185,0.067516701942,0.065505702491,0.065506440376,0.068977435676,0.064952892849,0.072572423804,0.074248142208,0.072765210318,0.072087806943,0.07223128714,0.072392795544,0.072461678943,0.079451489967,0.082089460194,0.080270966128,0.079999108659,0.079005464674,0.077320402169,0.079316611517,0.079362395905,0.080052040295,0.084439680366,0.080480388531,0.08090667409,0.082068869398,0.079127077646,0.080665333444,0.083307791625,0.083901504982,0.085119582102,0.081724898346,0.0778057055,0.078170785447,0.082783739486,0.086825660718,0.087445520718,0.084788518054,0.084932749994,0.084338719408,0.083414404298,0.078725391984,0.079594694566,0.079945424504,0.08053626286,0.082008499757,0.08373330947,0.085001899892,0.083985402172,0.084525529553,0.084322825893,0.082285435721,0.0819142428,0.082316434366,0.081628489293,0.082848731298,0.082692624029,0.081696919218,0.081610887072,0.081665185583,0.081995667657,0.083819519471,0.077493582801,0.077126650859,0.077774093627,0.077654316093,0.078271583617,0.079163794849,0.07780097598,0.076746244699,0.075686187768,0.066796777945,0.064441088191,0.064545274916,0.067613493467,0.067935049304,0.067903101967,0.067488318865,0.067586373717,0.067416977043,0.067234994629,0.06716771877,0.067610744796,0.069418080369,0.069345869238,0.069423560502,0.071348017631,0.061138866185,0.057968219895,0.058157339708,0.060624365033,0.060911478941,0.061345836079,0.064648994247,0.064599716075,0.064630981558,0.068809967557,0.06902927261,0.069018052363,0.069108490209,0.068262341202,0.069457308515,0.069130907257,0.069166682513,0.070138867243,0.070605649511,0.070490811678,0.070712297496,0.070535994665,0.070802079193,0.070646589317,0.067672640726,0.067597325053,0.067281368767,0.067016477376,0.067099618357,0.065664174872,0.066702229408,0.065875888086,0.065768088396,0.06600612831,0.066252876595,0.066967640957,0.070620116313,0.071107575084,0.071358615276,0.066396345037,0.0666468773,0.066608091178,0.066402191344,0.06670165283,0.066261135511,0.066226654077,0.066594563282],"vols":[526413.03,404224.69,86314.77,125136.4,100623.13,52399.01,132267.51,54532.94,123722.24,27938.81,74979.98,55778.15,12465.79,18555.65,112971.22,47422.79,13858.25,58676.82,10066.81,5602.72,1315.12,1576.7,1781.8,3012.84,22825.11,4437.89,63186.38,16174.15,18529.13,2433.69,9400.77,31368.95,11147.5,26779.69,16678.9,11912.03,17299.15,14850.29,3355.31,49256.54,9986.45,12480.01,2775.83,3232.25,973.4,933.96,649.23,691.48,10851.41,5533.73,3050.19,11317.03,701.75,2586.74,4771.28,2205.98,823.19,7795.51,5309.04,1621.22,1981.06,6129.58,2844.19,3831.76,2395.8,1855.44,5846.03,5200.77,1176.47,5817.95,5919.91,1198.1,3852.31,674.0,958.18,2076.69,10481.3,6063.35,633.05,749.93,5432.73,2923.04,1117.53,15541.71,1091.29,1288.3,3521.41,684.23,849.81,20841.53,2269.03,632.34,2104.69,629.56,632.62,1305.24,3018.02,11787.66,1422.63,658.16,957.83,1736.1,1935.38,21170.94,54485.54,1489.8,35041.95,11096.94,1303.05,4895.13,852.52,713.57,2818.6,1033.04,1019.89,863.65,692.5,1283.92,3154.25,635.91,914.88,3252.13,15435.39,24034.06,2463.45,4521.68,1121.56,1139.94,5734.43,948.19,665.92,6127.2,609.56,652.65,966.5,1934.74,2870.19,1524.4,776.97,1632.0,694.78,635.36,676.72,620.15,773.01,653.54,4474.48,594.64,1264.77,1135.2,768.35,2668.83,3290.62,1261.73,1213.02,865.1,714.71,2122.7,5924.64,997.18,621.42,7705.14,751.01,625.97,624.45,710.54,629.74,622.3,934.96],"fTotal":0.0387,"seed":3,"created":"2026-08-31","pool":"0x05da2eb0bd58cb74ce0a0c4c93200a2e96778075fbe611b46967a334986c5671"}};
+/* ---------- constants (each with a source) ---------- */
+const H_SIGNUP=48, H_BETS=120, H_WIN=6, H_END=168;     // PRD 6.2 launch timeline
+const TEAM_HOLD=50000;                                  // PRD example team bet
+const LP_SHARE=0.5;                                     // PRD 6.3 lpShare default
+const POOL_LIQ=400000, TICKETED_LIQ=300000;             // placeholder pool size: $400k, $300k of it signed up before the cutoff
+const BREAK_CAP=0.10*POOL_LIQ;                          // PRD 6.4 maxBreakBps 10%
+const HOURS_PER_SEC={1:3,3:9};                          // replay speed: a week in ~56 s at 1x
+
+/* ---------- maths ---------- */
+const IL=r=>2*Math.sqrt(r)/(1+r)-1;
+function band(f){ f=Math.min(Math.max(f,0),0.95); const a=1-f, s=Math.sqrt(1-a*a); return [((1-s)/a)**2, ((1+s)/a)**2]; }
+const fmt$=v=>{const a=Math.abs(v);return (v<0?'−':'')+'$'+(a>=1e5?Math.round(a/1e3)+'k':a>=1e4?(a/1e3).toFixed(1)+'k':Math.round(a).toLocaleString('en-US'))};
+const fmtX=r=>r>=10?r.toFixed(1)+'×':r.toFixed(2)+'×';
+const dayLbl=h=>{h=Math.min(h,H_END);const d=Math.min(7,Math.floor(h/24)+1),hh=Math.floor(h%24);return `Day ${d}, ${String(hh).padStart(2,'0')}:00`};
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+
+/* ---------- scenarios from real data ---------- */
+const SC={};
+for(const k in DATA){
+  const d=DATA[k]; const p0=d.closes[0];
+  const ratio=d.closes.map(c=>c/p0);
+  const cum=[];let s=0; for(const v of d.vols){s+=v;cum.push(s)}
+  SC[k]={...d,ratio,cum,tot:s};
+}
+function priceAt(sc,t){t=Math.max(0,t);const r=sc.ratio;const i=Math.min(Math.floor(t),r.length-1),j=Math.min(i+1,r.length-1),u=t-Math.floor(t);return r[i]*(1-u)+r[j]*u}
+function feeAt(sc,t){const i=Math.min(Math.floor(t),sc.cum.length-1);return sc.fTotal*sc.cum[i]/sc.tot}
+function twap(sc,t){let n=0,s=0;for(let h=Math.max(0,t-H_WIN);h<=t+1e-9;h+=0.5){s+=priceAt(sc,h);n++}return s/n}
+
+/* scripted crowd: deterministic bets and LPs driven by the real path */
+const NAMES=["kai.eth","mira","0xd3…9f","degenjoe","lena.base","0x41…c2","tomo","vex","nadia.eth","0xbe…07","ronin","juno","pixel","0x9a…13","sato","ivy.eth"];
+function crowd(sc){
+  const R=rng(sc.seed), ev=[];
+  for(let h=1;h<H_BETS;h+=0.5){
+    const r=priceAt(sc,h), [lo,hi]=band(feeAt(sc,h)), lr=Math.log(r);
+    const prox=lr>=0?lr/Math.log(hi):lr/Math.log(lo);            // 0 at start, 1 at the edge
+    const pBet=0.18+0.25*Math.min(1,Math.abs(prox));
+    if(R()<pBet){
+      const brk=R()<0.35+0.45*Math.min(1,Math.abs(prox));
+      let amt=Math.round(Math.exp(3+R()*4.2)/10)*10; if(R()<0.04) amt=2000+Math.round(R()*30)*100;
+      ev.push({t:h,kind:'bet',side:brk?'break':'hold',amt,who:NAMES[Math.floor(R()*NAMES.length)]});
+    }
+    if(h<H_SIGNUP && R()<0.12) ev.push({t:h,kind:'lp',amt:Math.round((2+R()*20))*1000,who:NAMES[Math.floor(R()*NAMES.length)]});
+  }
+  return ev;
+}
+for(const k in SC) SC[k].ev=crowd(SC[k]);
+
+/* ---------- state ---------- */
+const S={sc:Object.keys(SC)[0],t:0,playing:true,speed:1,role:'trader',side:'break',amt:50,lpAmt:1000,mine:[],lp:null,bal:1000,shown:new Set(),settled:false,ended:false,sheet:false,hover:null,yl:null};
+function crowdAt(t){const sc=SC[S.sc];let hold=TEAM_HOLD,brk=0,n=0;const seen=new Set();for(const e of sc.ev){if(e.t>t)break;if(e.kind==='bet'){if(e.side==='hold')hold+=e.amt;else if(brk+e.amt<=BREAK_CAP)brk+=e.amt;seen.add(e.who)}}return{hold,brk,n:seen.size}}
+function pots(t){const c=crowdAt(t);let hold=c.hold,brk=c.brk;for(const b of S.mine){if(b.t<=t){if(b.side==='hold')hold+=b.amt;else brk+=b.amt}}return{hold,brk,bettors:c.n+(S.mine.length?1:0)}}
+function outcome(t){
+  const sc=SC[S.sc], r=twap(sc,t), f=feeAt(sc,t), [lo,hi]=band(f), win=(r>=lo&&r<=hi)?'hold':'break';
+  const P=pots(t), short=Math.max(0,-(IL(r)+f));
+  const liq=TICKETED_LIQ+(S.lp&&S.lp.ticket?S.lp.amt:0);
+  const lpPaid=win==='break'?Math.min(LP_SHARE*P.hold, short*liq):0;
+  const multB=P.brk>0?1+(P.hold-lpPaid)/P.brk:1+(P.hold-lpPaid)/1;   // per $1 on Break
+  const multH=1+P.brk/P.hold;
+  return{r,f,lo,hi,win,short,lpPaid,liq,multB,multH,P};
+}
+// what a new $1 would get, including itself in the pot (so the shown multiplier is honest)
+function quote(side,amt,t){const o=outcome(t);const P=o.P;if(side==='break'){const B=P.brk+amt;const lp=o.win==='break'?o.lpPaid:Math.min(LP_SHARE*P.hold,o.short*o.liq);return 1+(P.hold-lp)/B}else{const Hh=P.hold+amt;return 1+P.brk/Hh}}
+
+/* ---------- elements ---------- */
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+
+/* ---------- toasts (real events only) ---------- */
+function toast(msg,color,key){if(key){if(S.shown.has(key))return;S.shown.add(key)}
+  const el=document.createElement('div');el.className='toast';el.innerHTML=`<span class="k" style="background:${color}"></span><span>${msg}</span><button aria-label="Close">×</button>`;
+  el.querySelector('button').onclick=()=>el.remove();$('toasts').prepend(el);setTimeout(()=>el.remove(),5200);
+  while($('toasts').children.length>3)$('toasts').lastChild.remove();}
+
+/* ---------- rail ---------- */
+function renderRail(){
+  $('rail').innerHTML=Object.entries(SC).map(([k,sc])=>{
+    const t=k===S.sc?S.t:H_END*0.4; const o=outcomeFor(k,t);
+    return `<button class="lchip" data-k="${k}" aria-current="${k===S.sc}"><b>${sc.ticker}</b><span class="x num">${fmtX(priceAt(sc,t))}</span><span class="v ${o==='hold'?'h':'b'}">${o==='hold'?'HOLD':'BREAK'}</span></button>`}).join('');
+  $('rail').querySelectorAll('.lchip').forEach(b=>b.onclick=()=>{if(b.dataset.k!==S.sc){S.sc=b.dataset.k;restart()}});
+}
+function outcomeFor(k,t){const sc=SC[k],r=twap(sc,t),[lo,hi]=band(feeAt(sc,t));return r>=lo&&r<=hi?'hold':'break'}
+
+/* ---------- score strip ---------- */
+function renderScore(){
+  const sc=SC[S.sc],o=outcome(S.t),r=priceAt(sc,S.t);
+  $('title').textContent=`${sc.ticker} launch`; $('tokA').textContent=sc.ticker[0];
+  const v=$('verdict'); const w=S.ended?o.win:o.win; v.textContent=w==='hold'?'HOLD':'BREAK'; v.className='big '+(w==='hold'?'h':'b');
+  $('px').textContent=fmtX(r); $('nowlbl').textContent=S.ended?'Final result':'If it ended now';
+  const left=h=>{h=Math.max(0,h);const d=Math.floor(h/24),hh=Math.floor(h%24);return d?`${d}d ${hh}h`:`${hh}h ${String(Math.floor((h*60)%60)).padStart(2,'0')}m`};
+  let ph; if(S.ended) ph='Settled'; else if(S.t<H_SIGNUP) ph=`${dayLbl(S.t)} · LP tickets close in ${left(H_SIGNUP-S.t)}`; else if(S.t<H_BETS) ph=`${dayLbl(S.t)} · bets close in ${left(H_BETS-S.t)}`; else ph=`${dayLbl(S.t)} · settles in ${left(H_END-S.t)}`;
+  $('phase').innerHTML=(S.ended?'':'<span class="live"></span>')+ph;
+  const inside=r>=o.lo&&r<=o.hi;
+  let why;
+  if(S.ended) why=`Final 6-hour average: <b class="${o.win==='hold'?'sideH':'sideB'}">${fmtX(o.r)}</b>. Band was ${fmtX(o.lo)} to ${fmtX(o.hi)}.`;
+  else if(inside){const up=o.hi/r-1, dn=1-o.lo/r; why=`Breaks at <b>${fmtX(o.hi)}</b> (${Math.round(up*100)}% away) or <b>${fmtX(o.lo)}</b>.`}
+  else why=`Out of the band. Break needs it to stay out through the final 6 hours.`;
+  $('why').innerHTML=why+` <button class="ibtn" id="ib" aria-label="How it settles">i</button>`;
+  $('ib').onclick=openInfo;
+}
+
+/* ---------- timeline ---------- */
+function renderTL(){return;
+  const it=[[H_SIGNUP,'LP sign-up closes','Day 3'],[H_BETS,'Bets close','Day 6'],[H_END-H_WIN,'Final 6 hours','Day 7, 18:00'],[H_END,'Settles','Day 8']];
+  $('tl').innerHTML=it.map(([h,l,d])=>`<span class="${S.t>=h?'done':''}">${l} · ${d}</span>`).join('');
+}
+
+/* ---------- feed ---------- */
+function feedItems(){
+  const sc=SC[S.sc],out=[];
+  for(const e of sc.ev){if(e.t>S.t)break;if(e.kind==='bet')out.push({t:e.t,html:`<b>${e.who}</b> bet <span class="num">${fmt$(e.amt)}</span> on <span class="${e.side==='hold'?'sideH':'sideB'}">${e.side==='hold'?'Hold':'Break'}</span>`,av:e.who.replace(/[^a-z0-9]/gi,'').slice(0,2).toUpperCase()});
+    else out.push({t:e.t,html:`<b>${e.who}</b> added <span class="num">${fmt$(e.amt)}</span> liquidity, got Break tickets`,av:e.who.replace(/[^a-z0-9]/gi,'').slice(0,2).toUpperCase()})}
+  for(const b of S.mine) if(b.t<=S.t) out.push({t:b.t,html:`<b>You</b> bet <span class="num">${fmt$(b.amt)}</span> on <span class="${b.side==='hold'?'sideH':'sideB'}">${b.side==='hold'?'Hold':'Break'}</span>`,av:'YOU'});
+  if(S.lp&&S.lp.t<=S.t) out.push({t:S.lp.t,html:`<b>You</b> added <span class="num">${fmt$(S.lp.amt)}</span> liquidity${S.lp.ticket?', got Break tickets':''}`,av:'YOU'});
+  out.push({t:0,html:`<b>${sc.ticker} team</b> bet <span class="num">${fmt$(TEAM_HOLD)}</span> on <span class="sideH">Hold</span>`,av:sc.ticker[0]});
+  for(const m of S.marks) if(m.t<=S.t) out.push({t:m.t,html:m.html,av:'',sys:true});
+  return out.sort((a,b)=>b.t-a.t);
+}
+let lastFeedKey='';
+function renderFeed(){
+  const items=feedItems(), key=items.length+':'+(items[0]&&items[0].t);
+  if(key===lastFeedKey) return; lastFeedKey=key;
+  const show=items.slice(0,6);
+  $('feed').innerHTML=show.map(i=>`<li><span class="av ${i.sys?'sys':''}">${i.av}</span><span class="t">${i.html}</span><span class="when num">${dayLbl(i.t)}</span></li>`).join('');
+  $('feedmore').textContent=items.length>6?`+${items.length-6} earlier`:'';
+  {const n=pots(S.t).bettors;$('bettors').textContent=n?`${n} bettor${n>1?'s':''}`:''}
+}
+
+/* ---------- slip (one action home; per role) ---------- */
+function slipHTML(where){
+  const o=outcome(S.t), sc=SC[S.sc];
+  if(S.role==='trader'){
+    const open=S.t<H_BETS&&!S.ended;
+    const qB=quote('break',S.amt,S.t), qH=quote('hold',S.amt,S.t);
+    const q=S.side==='break'?qB:qH, win=S.amt*q;
+    const capLeft=BREAK_CAP-pots(S.t).brk;
+    let err=''; if(S.amt>S.bal) err='More than your balance.'; else if(S.side==='break'&&S.amt>capLeft) err=`Break is near its cap. Max ${fmt$(Math.max(0,capLeft))} more.`; else if(!(S.amt>0)) err='Enter an amount.';
+    const mine=S.mine.filter(b=>b.t<=S.t);
+    const pos=mine.length?`<div class="pos"><span class="lbl">Your bets</span>${mine.slice(0,3).map(b=>{const res=S.ended?(b.side===o.win?b.amt*(b.side==='break'?o.multB:o.multH):0):(b.side===o.win?b.amt*(b.side==='break'?o.multB:o.multH):0);return `<div class="it"><span><span class="${b.side==='hold'?'sideH':'sideB'}">${b.side==='hold'?'Hold':'Break'}</span> ${fmt$(b.amt)}</span><span class="r num"><b>${fmt$(res)}</b><small>${S.ended?'paid':'if it ended now'}</small></span></div>`}).join('')}${mine.length>3?`<span class="note">+${mine.length-3} more</span>`:''}</div>`:'';
+    if(!open){const lefth=Math.max(0,H_END-S.t);return `${where==='sheet'?'<div class="grab"></div>':''}<h2>Bets closed <span class="lbl num">${S.ended?'settled':'settles in '+(lefth>=24?Math.floor(lefth/24)+'d '+Math.floor(lefth%24)+'h':Math.floor(lefth)+'h')}</span></h2>
+      <div class="receipt"><div><span>Hold pot</span><b class="num">${fmt$(o.P.hold)}</b></div><div><span>Break pot</span><b class="num">${fmt$(o.P.brk)}</b></div><div><span>${S.ended?'Result':'If it ended now'}</span><b class="${o.win==='hold'?'sideH':'sideB'}">${o.win==='hold'?'Hold':'Break'}</b></div></div>${pos||`<div class="note">${S.ended?'':'Next launch opens when this one settles.'}</div>`}`}
+    return `${where==='sheet'?'<div class="grab"></div>':''}<h2>Take a side <span class="lbl num">${open?`closes ${dayLbl(H_BETS)}`:'closed'}</span></h2>
+      <div class="sides">
+        <button class="side h" data-side="hold" aria-pressed="${S.side==='hold'}" ${open?'':'disabled'}><span class="n">HOLD</span><span class="p num">pays ${qH.toFixed(2)}×</span></button>
+        <button class="side b" data-side="break" aria-pressed="${S.side==='break'}" ${open?'':'disabled'}><span class="n">BREAK</span><span class="p num">pays ${qB.toFixed(2)}×</span></button>
+      </div>
+      <div class="amt"><label class="row"><span>$</span><input id="amt-${where}" inputmode="decimal" value="${S.amt}" aria-label="Amount in USDC" ${open?'':'disabled'}></label>
+        <div class="chips">${[10,50,100,500].map(v=>`<button data-amt="${v}" ${open?'':'disabled'}>$${v}</button>`).join('')}</div></div>
+      <div class="receipt"><div><span>If ${S.side==='hold'?'Hold':'Break'} wins</span><b class="num">${fmt$(win)}</b></div><div><span>Settles on</span><b>Final 6-hour average</b></div></div>
+      <button class="cta ${S.side==='hold'?'h':'b'}" id="go-${where}" ${open&&!err?'':'disabled'}>${open?`Bet ${fmt$(S.amt)} on ${S.side==='hold'?'Hold':'Break'}`:'Bets are closed'}</button>
+      <div class="note ${err&&open?'err':''}" id="note-${where}">${open?(err||''):'Bets closed on day 6. Watch it settle.'}</div>${pos}`;
+  }
+  if(S.role==='lp'){
+    const open=!S.ended, tickets=S.t<H_SIGNUP;
+    if(S.lp){const r=priceAt(sc,S.t), f=feeAt(sc,S.t)-feeAt(sc,S.lp.t);const rr=r/priceAt(sc,S.lp.t);const now=S.lp.amt*(1+IL(rr)+f), held=S.lp.amt*(1+rr)/2;
+      const cover=S.lp.ticket&&o.win==='break'?Math.min(o.lpPaid/o.liq*S.lp.amt, Math.max(0,held-now)):0;
+      return `${where==='sheet'?'<div class="grab"></div>':''}<h2>Your liquidity <span class="lbl">${sc.ticker} / ${sc.quote}</span></h2>
+        ${S.lp.ticket?`<div class="ticket"><b>BREAK</b> tickets · free · pay if the price breaks</div>`:`<div class="note">Added after sign-up closed: no tickets.</div>`}
+        <div class="lpcard"><div><span>Value now</span><b class="num">${fmt$(now)}</b></div><div><span>If you had just held</span><b class="num">${fmt$(held)}</b></div><div><span>${S.ended?'Paid to you':'Your cover if it ended now'}</span><b class="num ${cover>0?'sideB':''}">${fmt$(cover)}</b></div>${held-now>0?`<div><span>Gap it fills</span><b class="num">${Math.round(cover/(held-now)*100)}%</b></div>`:''}</div>
+        <div class="note">${S.ended?(cover>0?'The team\'s Hold bet paid your cover.':'It held. You keep your fees.'):'Cover is paid from the team\'s Hold bet if the price breaks.'}</div>`}
+    return `${where==='sheet'?'<div class="grab"></div>':''}<h2>Add liquidity <span class="lbl">${sc.ticker} / ${sc.quote}</span></h2>
+      <div class="amt"><label class="row"><span>$</span><input id="lpamt-${where}" inputmode="decimal" value="${S.lpAmt}" aria-label="Amount in USDC" ${open?'':'disabled'}></label>
+        <div class="chips">${[500,1000,2500,5000].map(v=>`<button data-lpamt="${v}" ${open?'':'disabled'}>${fmt$(v)}</button>`).join('')}</div></div>
+      ${tickets?`<div class="ticket"><b>BREAK</b> tickets come free until ${dayLbl(H_SIGNUP)}</div>`:`<div class="note">Sign-up for tickets closed on day 3. You'd earn fees only.</div>`}
+      <button class="cta n" id="lpgo-${where}" ${open&&S.lpAmt>0&&S.lpAmt<=S.bal?'':'disabled'}>Add ${fmt$(S.lpAmt)}</button>
+      <div class="note ${S.lpAmt>S.bal?'err':''}">${S.lpAmt>S.bal?'More than your balance.':'Full range. Withdrawing before it settles gives up your tickets.'}</div>`;
+  }
+  // team
+  const P=o.P, res=o.win==='hold'?P.brk*(TEAM_HOLD/P.hold):-(o.lpPaid+(P.hold-o.lpPaid))*(TEAM_HOLD/P.hold);
+  return `${where==='sheet'?'<div class="grab"></div>':''}<h2>Your Hold bet <span class="lbl">${sc.ticker} team</span></h2>
+    <div class="lpcard"><div><span>You bet</span><b class="num">${fmt$(TEAM_HOLD)}</b></div><div><span>${S.ended?'Result':'If it ended now'}</span><b class="num ${res>=0?'sideH':'sideB'}">${res>=0?'+':''}${fmt$(res)}</b></div><div><span>LPs covered</span><b class="num">${fmt$(o.liq)}</b></div></div>
+    <div class="note">${o.win==='hold'?'Holding: you win the Break bets.':'Breaking: your bet pays LPs first, then Break bettors.'}</div>`;
+}
+function bindSlip(root,where){
+  root.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{S.side=b.dataset.side;renderSlip(true)});
+  root.querySelectorAll('[data-amt]').forEach(b=>b.onclick=()=>{S.amt=+b.dataset.amt;renderSlip(true)});
+  root.querySelectorAll('[data-lpamt]').forEach(b=>b.onclick=()=>{S.lpAmt=+b.dataset.lpamt;renderSlip(true)});
+  const a=root.querySelector(`#amt-${where}`); if(a) a.oninput=()=>{S.amt=Math.max(0,parseFloat(a.value)||0);renderSlip(false,where)};
+  const la=root.querySelector(`#lpamt-${where}`); if(la) la.oninput=()=>{S.lpAmt=Math.max(0,parseFloat(la.value)||0);renderSlip(false,where)};
+  const g=root.querySelector(`#go-${where}`); if(g) g.onclick=placeBet;
+  const lg=root.querySelector(`#lpgo-${where}`); if(lg) lg.onclick=addLP;
+}
+let slipKey='';
+function renderSlip(force,typingIn){
+  const o=outcome(S.t);
+  const key=[S.role,S.side,S.amt,S.lpAmt,S.mine.length,!!S.lp,S.ended,S.t<H_BETS,S.t<H_SIGNUP,quote('break',S.amt,S.t).toFixed(2),quote('hold',S.amt,S.t).toFixed(2),o.win,S.lp?Math.round(priceAt(SC[S.sc],S.t)*100):0,Math.round(o.lpPaid)].join('|');
+  if(!force&&key===slipKey&&!typingIn) return; slipKey=key;
+  for(const where of ['desk','sheet']){
+    if(typingIn===where){ // keep the input focused: only refresh the parts around it
+      const tmp=document.createElement('div');tmp.innerHTML=slipHTML(where);
+      const root=where==='desk'?$('slipDesk'):$('sheet');
+      ['.sides','.receipt','.cta','.note','.pos','.lpcard','.ticket'].forEach(sel=>{const n=tmp.querySelector(sel),c=root.querySelector(sel);if(n&&c)c.replaceWith(n)});
+      bindSlip(root,where);continue;}
+    const root=where==='desk'?$('slipDesk'):$('sheet'); root.innerHTML=slipHTML(where); bindSlip(root,where);
+  }
+  renderPbar();
+}
+function renderPbar(){
+  const open=S.t<H_BETS&&!S.ended;
+  if(S.role==='trader'){
+    $('pbar').innerHTML=`<button class="h" data-p="hold" ${open?'':'disabled'}><span class="n">HOLD</span><span class="p num">pays ${quote('hold',S.amt,S.t).toFixed(2)}×</span></button><button class="b" data-p="break" ${open?'':'disabled'}><span class="n">BREAK</span><span class="p num">pays ${quote('break',S.amt,S.t).toFixed(2)}×</span></button>`;
+    $('pbar').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{S.side=b.dataset.p;renderSlip(true);openSheet()});
+  } else {
+    const label=S.role==='lp'?(S.lp?'Your liquidity':'Add liquidity'):'Your Hold bet';
+    $('pbar').innerHTML=`<button class="n1"><span class="n">${label}</span></button>`;
+    $('pbar').querySelector('button').onclick=openSheet;
+  }
+}
+function openSheet(){S.sheet=true;$('sheet').classList.add('on');$('scrim').classList.add('on')}
+function closeAll(){S.sheet=false;$('sheet').classList.remove('on');$('scrim').classList.remove('on');$('info').classList.remove('on');if(S.ended)$('result').classList.remove('on')}
+$('scrim').onclick=closeAll;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
+
+function placeBet(){
+  if(S.amt<=0||S.amt>S.bal||S.t>=H_BETS)return;
+  S.mine.unshift({t:S.t,side:S.side,amt:S.amt}); S.bal-=S.amt; $('bal').textContent=fmt$(S.bal);
+  toast(`You bet ${fmt$(S.amt)} on ${S.side==='hold'?'Hold':'Break'}.`, S.side==='hold'?'var(--hold)':'var(--brk)');
+  lastFeedKey='';renderSlip(true);renderFeed(); if(S.sheet) setTimeout(closeAll,260);
+}
+function addLP(){
+  if(S.lp||S.lpAmt<=0||S.lpAmt>S.bal)return;
+  S.lp={t:S.t,amt:S.lpAmt,ticket:S.t<H_SIGNUP}; S.bal-=S.lpAmt; $('bal').textContent=fmt$(S.bal);
+  toast(S.lp.ticket?`Added ${fmt$(S.lpAmt)}. Your Break tickets are in.`:`Added ${fmt$(S.lpAmt)}. No tickets after sign-up closed.`, 'var(--text)');
+  lastFeedKey='';renderSlip(true);renderFeed(); if(S.sheet) setTimeout(closeAll,260);
+}
+
+/* ---------- info sheet ---------- */
+function openInfo(){
+  const o=outcome(S.t),P=o.P;
+  $('info').innerHTML=`<h3>How it settles</h3>
+   <p>The green band is where LPs keep up with just holding. The pool's fees set its width, so it widens as trading comes in.</p>
+   <p>At the end, the average price over the final 6 hours decides. Inside: Hold wins the Break bets. Outside: the Hold pot pays LPs their shortfall first (up to half), then Break bettors.</p>
+   <div class="lpcard"><div><span>Hold pot</span><b class="num">${fmt$(P.hold)}</b></div><div><span>Break pot</span><b class="num">${fmt$(P.brk)} <span class="lbl">cap ${fmt$(BREAK_CAP)}</span></b></div><div><span>Fees earned so far</span><b class="num">${(o.f*100).toFixed(1)}%</b></div></div>
+   <button class="cta n" id="infoclose">Got it</button>`;
+  $('infoclose').onclick=closeAll; $('info').classList.add('on');$('scrim').classList.add('on');
+}
+
+/* ---------- settlement ---------- */
+function settle(){
+  if(S.settled) return; S.settled=true; S.ended=true; S.playing=false; $('play').textContent='▶'; $('play').setAttribute('aria-label','Play');
+  const o=outcome(H_END), sc=SC[S.sc], P=o.P;
+  let mine=0, staked=0; for(const b of S.mine){staked+=b.amt; if(b.side===o.win) mine+=b.amt*(b.side==='break'?o.multB:o.multH)}
+  let lpCover=0, lpGap=0; if(S.lp){const rr=priceAt(sc,H_END)/priceAt(sc,S.lp.t),f=feeAt(sc,H_END)-feeAt(sc,S.lp.t);const now=S.lp.amt*(1+IL(rr)+f),held=S.lp.amt*(1+rr)/2;lpGap=Math.max(0,held-now);if(S.lp.ticket&&o.win==='break')lpCover=Math.min(o.lpPaid/o.liq*S.lp.amt,lpGap)}
+  S.bal+=mine+lpCover+(S.lp?0:0); $('bal').textContent=fmt$(S.bal);
+  const isB=o.win==='break', col=isB?'var(--brk)':'var(--hold)';
+  const toLP=isB?o.lpPaid:0, toB=isB?P.hold-o.lpPaid:0;
+  const youNet=mine+lpCover-staked;
+  const hasYou=S.mine.length||S.lp;
+  const post=isB?`${sc.ticker} broke the band at ${fmtX(o.r)}. ${hasYou?`I ${youNet>=0?'made':'lost'} ${fmt$(Math.abs(youNet))} on Hold or Break.`:''}`.trim():`${sc.ticker} held at ${fmtX(o.r)}. ${hasYou?`I ${youNet>=0?'made':'lost'} ${fmt$(Math.abs(youNet))} on Hold or Break.`:''}`.trim();
+  $('result').innerHTML=`<div class="stamp" style="color:${col}">${isB?'BREAK':'HOLD'}</div>
+    <div class="line">${sc.ticker} ended the week at <b>${fmtX(o.r)}</b> (final 6-hour average). ${isB?`The team's <b>${fmt$(TEAM_HOLD)}</b> Hold bet paid out.`:`The team won the <b>${fmt$(P.brk)}</b> of Break bets.`}</div>
+    ${isB?`<div><div class="split"><i style="width:${toLP/(P.hold)*100}%;background:var(--text)"></i><i style="width:${toB/(P.hold)*100}%;background:var(--brk)"></i></div><div class="splitk num"><span>LPs ${fmt$(toLP)}</span><span>Break bettors ${fmt$(toB)}</span></div></div>`:''}
+    ${hasYou?`<div class="mine"><span class="lbl">You</span><span class="v num" style="color:${youNet>=0?col:'var(--muted)'}">${youNet>=0?'+':''}${fmt$(youNet)}</span></div>${S.lp&&lpGap>0?`<div class="line" style="font-size:14px;color:var(--muted)">You ended <b>${fmt$(lpGap)}</b> behind just holding. Your cover paid back <b>${Math.round(lpCover/lpGap*100)}%</b> of that.</div>`:''}`:''}
+    <button class="cta n" id="copypost">Copy post</button>
+    <button class="alt" id="nextl">Watch the ${Object.keys(SC).find(k=>k!==S.sc)?SC[Object.keys(SC).find(k=>k!==S.sc)].ticker:''} launch</button>`;
+  $('copypost').onclick=async()=>{const b=$('copypost');try{await navigator.clipboard.writeText(post+' holdorbreak.xyz');b.textContent='Copied'}catch(e){b.textContent=post}};
+  $('nextl').onclick=()=>{const k=Object.keys(SC).find(k=>k!==S.sc);if(k){S.sc=k;restart()}};
+  $('result').classList.add('on');$('scrim').classList.add('on');
+  renderAll(true);
+}
+
+/* ---------- marks (real events from the path) ---------- */
+function computeMarks(){
+  const sc=SC[S.sc],m=[];let inside=true;
+  for(let h=0.5;h<=H_END;h+=0.5){const r=priceAt(sc,h),[lo,hi]=band(feeAt(sc,h)),ins=r>=lo&&r<=hi;
+    if(ins!==inside){m.push({t:h,html:ins?'Price is <b>back inside</b> the band':`Price <b class="sideB">left the band</b> at ${fmtX(r)}`,kind:ins?'in':'out'});inside=ins}}
+  m.push({t:H_SIGNUP,html:'LP sign-up for tickets closed',kind:'cut'});
+  m.push({t:H_BETS,html:'Bets closed',kind:'cut'});
+  m.push({t:H_END-H_WIN,html:'Final 6 hours: the average starts counting',kind:'cut'});
+  S.marks=m.sort((a,b)=>a.t-b.t);
+}
+function fireMarks(prev,now){
+  for(const m of S.marks){ if(m.t>prev&&m.t<=now){
+    const col=m.kind==='out'?'var(--brk)':m.kind==='in'?'var(--hold)':'var(--muted)';
+    toast(m.html.replace(/<[^>]+>/g,''),col,S.sc+m.t+m.kind); lastFeedKey=''; } }
+}
+
+/* ---------- chart ---------- */
+function drawChart(){
+  const sc=SC[S.sc], W=cv.clientWidth, H=cv.clientHeight, dpr=Math.min(2,window.devicePixelRatio||1);
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+  const padL=12,padR=64,padT=28,padB=26, iw=W-padL-padR, ih=H-padT-padB;
+  const t=S.t, [lo,hi]=band(feeAt(sc,t));
+  let mn=Math.min(lo,0.8),mx=Math.max(hi,1.25);
+  for(let h=0;h<=t;h+=1){const r=priceAt(sc,h);mn=Math.min(mn,r);mx=Math.max(mx,r)}
+  const target=[Math.log(mn)-0.12,Math.log(mx)+0.12];
+  if(!S.yl||!isFinite(S.yl[0])||!isFinite(S.yl[1])) S.yl=target; else {S.yl=[S.yl[0]+(target[0]-S.yl[0])*0.12,S.yl[1]+(target[1]-S.yl[1])*0.12]}
+  const [y0,y1]=S.yl;
+  const X=h=>padL+h/H_END*iw, Y=r=>padT+(1-(Math.log(r)-y0)/(y1-y0))*ih;
+  const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+  // grid (log ticks)
+  ctx.font='11px Inter, system-ui, sans-serif'; ctx.textBaseline='middle';
+  const ticks=[0.25,0.5,0.75,1,1.5,2,3,5,10,20,50,100,200].filter(v=>Math.log(v)>y0&&Math.log(v)<y1);
+  const step=ticks.length>6?2:1;
+  ticks.forEach((v,i)=>{ if(i%step&&v!==1) return; const y=Y(v); ctx.strokeStyle=css('--line'); ctx.lineWidth=1; ctx.setLineDash(v===1?[]:[2,4]); ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(padL+iw,y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=css('--faint'); ctx.textAlign='left'; ctx.fillText(v+'×',padL+iw+8,y); });
+  // settlement window
+  ctx.fillStyle='rgba(255,255,255,.035)'; ctx.fillRect(X(H_END-H_WIN),padT,X(H_END)-X(H_END-H_WIN),ih);
+  // cutoffs
+  [[H_SIGNUP,'LP sign-up'],[H_BETS,'Bets close']].forEach(([h,l])=>{ctx.strokeStyle=css('--line2');ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(X(h),padT);ctx.lineTo(X(h),padT+ih);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=css('--faint');ctx.textAlign='center';ctx.fillText(l,X(h),padT-12)});
+  ctx.fillStyle=css('--faint');ctx.textAlign='center';ctx.fillText('Final 6h',X(H_END-H_WIN/2),padT-12);
+  // band: history (actual width over time) + projection
+  ctx.beginPath(); const pts=[]; for(let h=0;h<=t;h+=1){const [l,u]=band(feeAt(sc,h));pts.push([h,l,u])} pts.push([t,lo,hi],[H_END,lo,hi]);
+  pts.forEach(([h,l,u],i)=>i?ctx.lineTo(X(h),Y(u)):ctx.moveTo(X(h),Y(u))); for(let i=pts.length-1;i>=0;i--){const [h,l]=pts[i];ctx.lineTo(X(h),Y(l))} ctx.closePath();
+  ctx.fillStyle=css('--hold-soft'); ctx.fill();
+  ctx.strokeStyle=css('--hold'); ctx.lineWidth=1.2; ctx.globalAlpha=.55;
+  ['u','l'].forEach(k=>{ctx.beginPath();pts.forEach(([h,l,u],i)=>{const y=Y(k==='u'?u:l);i?ctx.lineTo(X(h),y):ctx.moveTo(X(h),y)});ctx.stroke()}); ctx.globalAlpha=1;
+  ctx.fillStyle=css('--hold'); ctx.textAlign='right'; ctx.fillText('Break above '+fmtX(hi),padL+iw-6,Y(hi)-9); ctx.fillText('Break below '+fmtX(lo),padL+iw-6,Y(lo)+10);
+  // price line
+  ctx.beginPath(); for(let h=0;h<=t;h+=0.5){const x=X(h),y=Y(priceAt(sc,h)); h?ctx.lineTo(x,y):ctx.moveTo(x,y)} const tx=X(t),ty=Y(priceAt(sc,t)); ctx.lineTo(tx,ty);
+  ctx.strokeStyle=css('--text'); ctx.lineWidth=2; ctx.lineJoin='round'; ctx.stroke();
+  // tip tag
+  const r=priceAt(sc,t), ins=r>=lo&&r<=hi, col=ins?css('--hold'):css('--brk');
+  ctx.fillStyle=col; ctx.beginPath(); ctx.arc(tx,ty,4.5,0,7); ctx.fill();
+  const tag=fmtX(r); ctx.font='600 12px Inter, system-ui, sans-serif'; const tw=ctx.measureText(tag).width+12;
+  let gx=Math.min(tx+8,padL+iw-tw), gy=Math.max(padT+2,Math.min(ty-10,padT+ih-20));
+  ctx.fillStyle=col; ctx.beginPath(); ctx.roundRect(gx,gy,tw,20,6); ctx.fill(); ctx.fillStyle=ins?css('--hold-ink'):css('--brk-ink'); ctx.textAlign='left'; ctx.fillText(tag,gx+6,gy+10.5);
+  // day axis
+  ctx.font='11px Inter, system-ui, sans-serif'; ctx.fillStyle=css('--faint'); ctx.textAlign='center';
+  for(let d=0;d<7;d++){ctx.fillText('Day '+(d+1),X(d*24+12),padT+ih+14)}
+  // hover readout
+  if(S.hover!=null&&S.hover<=t){const h=S.hover,x=X(h),rr=priceAt(sc,h);ctx.strokeStyle=css('--muted');ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(x,padT);ctx.lineTo(x,padT+ih);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=css('--text');ctx.beginPath();ctx.arc(x,Y(rr),3.5,0,7);ctx.fill();
+    const [l2,u2]=band(feeAt(sc,h)); $('ro').innerHTML=`${dayLbl(h)} · <b class="num">${fmtX(rr)}</b> · band ${fmtX(l2)}–${fmtX(u2)}`;}
+  else $('ro').textContent='';
+  S._X=X;S._iw=iw;S._padL=padL;
+}
+function hoverAt(clientX){const rect=cv.getBoundingClientRect();const x=clientX-rect.left;const h=(x-S._padL)/S._iw*H_END;S.hover=(h>=0&&h<=S.t)?h:null;drawChart()}
+cv.addEventListener('pointermove',e=>hoverAt(e.clientX));
+cv.addEventListener('pointerdown',e=>hoverAt(e.clientX));
+cv.addEventListener('pointerleave',()=>{S.hover=null;drawChart()});
+
+/* ---------- loop ---------- */
+function renderAll(force){renderScore();renderTL();renderFeed();renderSlip(force);renderRail();drawChart()}
+let last=performance.now();
+function frame(now){
+  const dt=Math.max(0,Math.min(0.1,(now-last)/1000)); last=now;
+  if(S.playing&&!S.ended){const prev=S.t;S.t=Math.min(H_END,S.t+dt*HOURS_PER_SEC[S.speed]);fireMarks(prev,S.t);if(S.t>=H_END)settle();renderAll(false)}
+  requestAnimationFrame(frame);
+}
+function restart(t,keep){S.t=t||0;S.settled=false;S.ended=false;if(keep){S.mine=S.mine.filter(b=>b.t<=S.t);if(S.lp&&S.lp.t>S.t)S.lp=null}else{S.mine=[];S.lp=null}S.bal=1000-S.mine.reduce((a,b)=>a+b.amt,0)-(S.lp?S.lp.amt:0);$('bal').textContent=fmt$(S.bal);S.shown=new Set();S.yl=null;lastFeedKey='';
+  $('result').classList.remove('on');closeAll();computeMarks();S.playing=true;$('play').textContent='❚❚';$('play').setAttribute('aria-label','Pause');
+  if(S.t>=H_END){S.t=H_END;settle()} renderAll(true)}
+$('restart').onclick=()=>restart(0);
+$('play').onclick=()=>{if(S.ended){restart(0);return}S.playing=!S.playing;$('play').textContent=S.playing?'❚❚':'▶';$('play').setAttribute('aria-label',S.playing?'Pause':'Play')};
+$('speed').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.speed=+b.dataset.v;$('speed').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('role').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.role=b.dataset.v;$('role').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderSlip(true)});
+$('jump').onchange=e=>{const v=+e.target.value;if(e.target.value==='')return;restart(v,true);if(v<H_END){S.playing=false;$('play').textContent='▶';$('play').setAttribute('aria-label','Play')} e.target.value=''};
+window.addEventListener('resize',()=>drawChart());
+computeMarks(); renderAll(true); requestAnimationFrame(frame);
+</script>

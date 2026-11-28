@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hold or Break Options</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+:root{--page:#0d0f13;--card:#14171d;--raised:#1b1f27;--line:#272c36;--line2:#323846;--text:#eef0f4;--muted:#98a0ae;--faint:#646b78;
+  --hold:#35d49a;--hold-soft:rgba(53,212,154,.13);--brk:#ff6b3d;--brk-soft:rgba(255,107,61,.14);
+  --f-head:"Space Grotesk",system-ui,sans-serif;--f-body:"Inter",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--text);font:400 14px/1.45 var(--f-body);padding:24px max(16px,env(safe-area-inset-left,0px)) 64px}
+h1{font:700 28px/1.1 var(--f-head);margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 24px;max-width:60ch}
+.opts{display:flex;gap:24px;overflow-x:auto;padding-bottom:16px}
+.opt{flex:none;width:300px;display:flex;flex-direction:column;gap:12px}
+.opt h2{font:600 16px var(--f-head);margin:0;display:flex;gap:8px;align-items:center}
+.pick{font:700 10px/1 var(--f-body);letter-spacing:.08em;background:var(--text);color:var(--page);padding:4px 6px;border-radius:4px}
+.ph{width:300px;height:650px;border-radius:28px;border:1px solid var(--line2);background:var(--page);overflow:hidden;position:relative;display:flex;flex-direction:column;font-size:11px}
+.ph .bar{display:flex;gap:6px;padding:12px 12px 8px;align-items:center}
+.ph .logo{font:700 12px var(--f-head)}
+.ph .chips{display:flex;gap:4px;overflow:hidden}
+.ph .chip{background:var(--card);border:1px solid var(--line);border-radius:7px;padding:4px 6px;white-space:nowrap;font-size:10px}
+.sc{padding:4px 12px}
+.big{font:700 28px/1 var(--f-head)} .b{color:var(--brk)} .h{color:var(--hold)} .m{color:var(--muted)} .f{color:var(--faint)}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.chart{margin:6px 12px;height:180px;border-radius:12px;background:var(--card);border:1px solid var(--line);position:relative;overflow:hidden}
+.chart svg{width:100%;height:100%;display:block}
+.strip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:6px 12px}
+.strip i{height:26px;border-radius:6px;background:var(--raised);font:600 9px/26px var(--f-body);font-style:normal;text-align:center;color:var(--muted)}
+.strip i.H{background:var(--hold-soft);color:var(--hold)} .strip i.B{background:var(--brk-soft);color:var(--brk)} .strip i.T{outline:1px solid var(--text);color:var(--text)}
+.feed{padding:4px 12px;display:flex;flex-direction:column;gap:6px;color:var(--muted)}
+.feed b{color:var(--text);font-weight:600}
+.pin{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 12px 14px;border-top:1px solid var(--line);background:var(--page)}
+.pin button{height:44px;border-radius:10px;border:0;font:700 12px/1.1 var(--f-body)}
+.pin .hb{background:var(--hold);color:#06261a} .pin .bb{background:var(--brk);color:#2b0d03}
+.pin small{display:block;font-weight:500;opacity:.8}
+.lock{background:var(--raised)!important;color:var(--muted)!important}
+.tabs{display:flex;gap:2px;padding:4px 12px;overflow:hidden}
+.tabs span{padding:5px 7px;border-radius:6px;background:var(--card);font-size:10px;color:var(--muted)} .tabs span.on{background:var(--raised);color:var(--text)}
+.dcard{margin:6px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px;display:flex;flex-direction:column;gap:6px}
+.dcard .q{font:600 12px var(--f-head)}
+.mini{height:56px;border-radius:8px;background:var(--raised)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.two span{border-radius:8px;padding:6px;text-align:center;font-weight:700}
+.board{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:6px 12px}
+.board div{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:8px;display:flex;flex-direction:column;gap:4px}
+.notes{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.notes p{margin:0} .gain{color:var(--hold)} .lose{color:var(--brk)}
+.verdict{font-weight:600}
+</style>
+
+<h1>Five layouts for the v6 launch page</h1>
+<p class="sub">Same moment in every phone: PANGEA, day 4, 14:20. The price just left the band, so bets are paused. Scroll sideways for all five.</p>
+
+<div class="opts">
+<!-- A -->
+<section class="opt"><h2>A · v5 plus day tabs</h2>
+<div class="ph"><div class="bar"><span class="logo">Hold or Break</span></div>
+<div class="sc"><div class="row"><span class="big b">BREAK</span><span class="big">+31%</span></div><div class="m">If today ended now · settles in 9h 40m</div></div>
+<div class="tabs"><span>D1</span><span>D2</span><span>D3</span><span class="on">D4</span><span>D5</span><span>D6</span><span>D7</span></div>
+<div class="chart"><svg viewBox="0 0 280 180"><rect x="0" y="60" width="280" height="60" fill="rgba(53,212,154,.13)"/><polyline points="0,90 40,86 80,96 120,80 160,70 190,40 210,30" fill="none" stroke="#eef0f4" stroke-width="2"/></svg></div>
+<div class="feed"><div><b>mira</b> bet $300 on Break</div><div><b>juno</b> bet $40 on Hold</div></div>
+<div class="pin"><button class="hb lock">HOLD<small>paused</small></button><button class="bb lock">BREAK<small>paused</small></button></div></div>
+<div class="notes"><p class="gain">+ Familiar. Easy to build.</p><p class="lose">− 6 of 7 tabs are finished days nobody browses. A row spent on nothing live.</p><p class="verdict">Loses.</p></div></section>
+
+<!-- B -->
+<section class="opt"><h2>B · Match centre <span class="pick">PICK</span></h2>
+<div class="ph"><div class="bar"><span class="logo">Hold or Break</span><span class="chips"><span class="chip">PANGEA</span><span class="chip">AXIS</span><span class="chip">vAPI</span></span></div>
+<div class="sc"><div class="m">Day 4 of 7 · Bets paused: price is outside</div><div class="row"><span><span class="m">If today ended now </span><span class="big b">BREAK</span></span><span class="big">+31%</span></div></div>
+<div class="chart"><svg viewBox="0 0 280 180"><rect x="0" y="60" width="280" height="60" fill="rgba(53,212,154,.13)"/><line x1="0" y1="60" x2="280" y2="60" stroke="#35d49a" stroke-dasharray="3 3"/><line x1="0" y1="120" x2="280" y2="120" stroke="#35d49a" stroke-dasharray="3 3"/><polyline points="0,90 40,86 80,96 120,80 160,70 190,40 210,30" fill="none" stroke="#eef0f4" stroke-width="2"/><rect x="214" y="22" width="40" height="16" rx="4" fill="#ff6b3d"/><text x="234" y="33" font-size="9" text-anchor="middle" fill="#2b0d03" font-weight="700">+31%</text></svg></div>
+<div class="strip"><i class="H">D1</i><i class="H">D2</i><i class="B">D3</i><i class="T">D4</i><i>D5</i><i>D6</i><i>D7</i></div>
+<div class="feed"><div>Price <b class="b">left the band</b> at +23% · bets paused</div><div><b>mira</b> bet $300 on Break</div></div>
+<div class="pin"><button class="hb lock">🔒 HOLD<small>paused</small></button><button class="bb lock">🔒 BREAK<small>paused</small></button></div></div>
+<div class="notes"><p class="gain">+ One focal point: today's chart. The week's story in 48 px. The action always in the same place.</p><p class="lose">− The week strip is new: each square needs a tap target and a label.</p><p class="verdict">Wins, with D's padlock.</p></div></section>
+
+<!-- C -->
+<section class="opt"><h2>C · Daily cards</h2>
+<div class="ph"><div class="bar"><span class="logo">Hold or Break</span></div>
+<div class="dcard"><div class="q">Will PANGEA hold on day 4?</div><div class="mini"></div><div class="two"><span style="background:var(--raised);color:var(--muted)">Hold · paused</span><span style="background:var(--raised);color:var(--muted)">Break · paused</span></div></div>
+<div class="dcard"><div class="q f">Day 3 · Broke at +44%</div><div class="mini"></div></div>
+<div class="dcard"><div class="q f">Day 2 · Held</div><div class="mini"></div></div>
+<div class="dcard"><div class="q f">Day 1 · Held</div></div></div>
+<div class="notes"><p class="gain">+ Very clear question per day.</p><p class="lose">− Finished days eat the screen. No feed above the fold. Today's chart is tiny.</p><p class="verdict">Loses on density.</p></div></section>
+
+<!-- D -->
+<section class="opt"><h2>D · Tunnel (bold)</h2>
+<div class="ph" style="background:#090b0e"><div class="bar"><span class="logo">PANGEA · Day 4</span></div>
+<div style="flex:1;position:relative;margin:0 0 0"><svg viewBox="0 0 300 520" style="width:100%;height:100%"><rect x="0" y="200" width="300" height="140" fill="rgba(53,212,154,.18)"/><polyline points="0,280 60,270 110,300 160,250 200,220 240,150 260,120" fill="none" stroke="#eef0f4" stroke-width="3"/><circle cx="260" cy="120" r="26" fill="none" stroke="#ff6b3d" stroke-width="3" stroke-dasharray="120 60"/><text x="260" y="124" font-size="11" text-anchor="middle" fill="#ff6b3d" font-weight="700">+31%</text></svg>
+<div style="position:absolute;left:12px;right:12px;bottom:70px" class="two"><span class="lock" style="background:var(--raised)">🔒 HOLD</span><span class="lock" style="background:var(--raised)">🔒 BREAK</span></div>
+<div class="strip" style="position:absolute;left:0;right:0;bottom:12px"><i class="H"></i><i class="H"></i><i class="B"></i><i class="T"></i><i></i><i></i><i></i></div></div></div>
+<div class="notes"><p class="gain">+ Most dramatic. Padlocked odds over the chart read "paused" with no words.</p><p class="lose">− The ring and the floating buttons are two loud things. The buttons hide the line when it matters. Glow breaks the rules.</p><p class="verdict">Loses. Keep the padlock.</p></div></section>
+
+<!-- E -->
+<section class="opt"><h2>E · Board</h2>
+<div class="ph"><div class="bar"><span class="logo">Today's rounds</span></div>
+<div class="board"><div><b>PANGEA</b><span class="b">+31% · paused</span><div class="mini" style="height:36px"></div></div><div><b>AXIS</b><span class="h">−4% · Hold</span><div class="mini" style="height:36px"></div></div><div><b>vAPI</b><span class="h">+2% · Hold</span><div class="mini" style="height:36px"></div></div><div><b>CAT</b><span class="h">+9% · Hold</span><div class="mini" style="height:36px"></div></div><div><b>OWL</b><span class="b">−22% · paused</span><div class="mini" style="height:36px"></div></div><div><b>DOT</b><span class="h">0% · Hold</span><div class="mini" style="height:36px"></div></div></div></div>
+<div class="notes"><p class="gain">+ Shows scale: many launches, all live.</p><p class="lose">− A different job ("what's out there"). One launch's story is lost.</p><p class="verdict">Loses as a page. Kept as the rail.</p></div></section>
+</div>

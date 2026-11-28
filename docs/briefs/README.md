@@ -1,0 +1,21 @@
+# Who owns what
+
+Three workstreams, run in separate Claude sessions. Each one commits only inside its own folders, pulls before every push (`git pull --rebase`), and never force-pushes main.
+
+- **Contracts** (`contracts/`): session uhi11-90. Brief: [contracts.md](contracts.md).
+- **Backend** (`backend/`, today `demo/`): session uhi11-90. Brief: [backend.md](backend.md).
+- **Frontend** (`web/` for the Next.js app, `design/` for the prototype and design passes): session uhi11-52.
+
+Shared files (`PRD.md`, `docs/`) change only by small, separate commits, with the reason in the message.
+
+## The handoff between them
+
+- `contracts/deployments/<network>.json`: every address, the pool id, the day length and the start time. The frontend and the backend read only this file for addresses.
+- `contracts/abi/*.json`: plain ABI arrays exported from `forge build` (out/ is gitignored, so these are committed).
+- If an interface changes (a function, an event, a deployment field), message the other session before you push. Message uhi11-52 for anything the page reads.
+
+## Rules for everyone
+
+- No secret ever enters git: private keys and RPC keys live in `.env` (gitignored). Commit an `.env.example` with empty values.
+- The repo is private. Don't paste addresses, keys or the repo link into outside services.
+- `forge test` stays green on main (24 tests on 28 Nov 2026).
