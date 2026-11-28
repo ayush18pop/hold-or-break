@@ -23,6 +23,7 @@ npm run week     # node replay.mjs pump: one whole week as fast as it goes, then
 cp .env.example .env    # KEEPER_KEY (the contracts' deployer), BOT_KEYS (6, comma-separated), FAUCET_KEY; never commit .env
 npm run live            # node service.mjs [pump|close|calm]: the keeper plus the HTTP service on :8787
 npm run keeper          # node keeper.mjs [path]: the keeper alone, without HTTP
+node week-report.mjs    # what happened this week, from the chain's logs: bets, settles, claims, LP donations, swaps
 ```
 
 It reads addresses only from `contracts/deployments/unichain-sepolia.json` and ABIs from `contracts/abi/`.
@@ -53,5 +54,12 @@ Run only one keeper per deploy.
 | `POST /rpc` | A read-only JSON-RPC proxy to `RPC_URL`, open to any origin. Writes go through the visitor's wallet. |
 
 CORS for `/config`, `/status` and `/faucet` is limited to `ALLOWED_ORIGINS`. Set `PUBLIC_URL` to the address the web app uses to reach the service, so `/config` hands out the right `rpc` and `faucet` URLs.
+
+**First full week (28 Nov 2026, pump path, pool `0x6c39f400…`), from `week-report.mjs`:**
+- 115 bets: 108 from the crowd bots, the rest the team's sponsorship.
+- All 7 days settled: D1 broke, D2 held, D3 held, D4 broke, D5 held, D6 broke, D7 broke. That matches the local replay 7/7.
+- 26 claims paid out $48,438.
+- LPs got $10,542 through `donate()` (the local replay: $10,545).
+- 838 pool swaps.
 
 **A fresh week** needs a fresh deploy, because the hook's clock starts when the pool is created. Redeploy with `contracts/script/deploy-unichain.sh --broadcast`, verify, export the ABIs, then restart `npm run live`.

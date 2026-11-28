@@ -192,7 +192,7 @@ export async function createKeeper({ which = process.env.KEEPER_PATH || 'pump', 
 
   // where the week is, from the chain: the latest block's time (the contracts' clock)
   const chainNow = async () => Number((await pub.getBlock({ blockTag: 'latest' })).timestamp);
-  const round = async (d, blockNumber) => { const r = await pub.readContract({ address: dep.market, abi: MARKET, functionName: 'rounds', args: [pid, d], blockNumber }); return { hold: r[0], brk: r[1], toLPs: r[3], avgTick: Number(r[4]), settled: r[5], broke: r[6] }; };
+  const round = async (d) => { const r = await read(dep.market, MARKET, 'rounds', [pid, d]); return { hold: r[0], brk: r[1], toLPs: r[3], avgTick: Number(r[4]), settled: r[5], broke: r[6] }; };
   const settledSet = new Set();
   let ticksToday = [], todayFor = -1, yBroke = false, dayOpen = null, donated = 0, claimedAll = false;
 
@@ -204,7 +204,8 @@ export async function createKeeper({ which = process.env.KEEPER_PATH || 'pump', 
       if (!r.settled) {
         try {
           const rc = await send(keeper, dep.market, MARKET, 'settle', [pid, d]);
-          r = await round(d, rc.blockNumber);
+          // the load-balanced RPC may answer from a node without the settle block yet: wait until it shows settled
+          for (let i = 0; i < 10 && !(r = await round(d).catch(() => r)).settled; i++) await sleep(500);
           status.lastSettle = { day: d, tx: rc.transactionHash, at: Date.now() };
         } catch (e) { fail(`settle D${d + 1}`, e); return; }
         const day = await read(dep.hook, HOOK, 'getDay', [pid, d]);
