@@ -24,7 +24,7 @@ contract HoldOrBreakMarketTest is Base {
     HoldOrBreakMarket.Side constant HOLD = HoldOrBreakMarket.Side.Hold;
     HoldOrBreakMarket.Side constant BREAK = HoldOrBreakMarket.Side.Break;
 
-    function setUp() public {
+    function setUp() public virtual {
         setUpPool();
         usdc = MockERC20(Currency.unwrap(currency1));
         market = new HoldOrBreakMarket(manager, hook, IERC20(address(usdc)), CAP);

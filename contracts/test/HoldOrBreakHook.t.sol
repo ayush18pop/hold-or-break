@@ -9,7 +9,7 @@ import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 contract HoldOrBreakHookTest is Base {
     using StateLibrary for IPoolManager;
 
-    function setUp() public {
+    function setUp() public virtual {
         setUpPool();
     }
 

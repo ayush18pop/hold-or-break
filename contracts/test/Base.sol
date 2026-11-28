@@ -17,7 +17,7 @@ abstract contract Base is Test, Deployers {
     using PoolIdLibrary for *;
     using StateLibrary for IPoolManager;
 
-    uint32 constant DAY = 1 days;
+    uint32 DAY = 1 days; // a state var so the short-day suites can set 600 s before setUpPool
     HoldOrBreakHook hook;
     PoolId pid;
     uint128 constant LIQ = 1e21;

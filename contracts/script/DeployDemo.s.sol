@@ -22,7 +22,7 @@ import {HoldOrBreakMarket} from "../src/HoldOrBreakMarket.sol";
 /// the hook at a mined address, the market, and the team sponsoring $5k of Hold a day.
 /// Usage: anvil, then
 ///   forge script script/DeployDemo.s.sol --rpc-url http://127.0.0.1:8545 --broadcast
-/// Env (optional): PRIVATE_KEY (default anvil #0), DAY_SECONDS (default 86400).
+/// Env (optional): DEMO_PRIVATE_KEY (default anvil #0; not PRIVATE_KEY, which contracts/.env holds for the testnet), DAY_SECONDS (default 86400).
 contract DeployDemo is Script {
     using PoolIdLibrary for PoolKey;
 
@@ -33,7 +33,7 @@ contract DeployDemo is Script {
     uint128 constant LIQ = 2e18; // $200k a side at $0.01 (see below)
 
     function run() external {
-        uint256 pk = vm.envOr("PRIVATE_KEY", ANVIL0);
+        uint256 pk = vm.envOr("DEMO_PRIVATE_KEY", ANVIL0);
         uint32 dayLen = uint32(vm.envOr("DAY_SECONDS", uint256(1 days)));
         address me = vm.addr(pk);
         vm.startBroadcast(pk);
