@@ -1,6 +1,6 @@
 // The live demo: one command starts a local chain, deploys the contracts, and serves the page wired to them.
 // The page's play / pause / speed drive the replay; its bets are real transactions from anvil account 7 ("you").
-// Usage: node serve.mjs [pump|close|calm] [--at <hour>] [--port 5173]
+// Usage: node serve.mjs [pump|close|calm] [--at <hour>] [--port 5173] [--rpc-port 8545]
 //   --at  fast-forward the week to this hour before the page connects (e.g. 54 = day 3, 06:00)
 import http from 'node:http';
 import fs from 'node:fs';
@@ -12,15 +12,15 @@ const argv = process.argv.slice(2);
 const opt = (name, def) => { const i = argv.indexOf('--' + name); return i >= 0 ? argv[i + 1] : def; };
 const which = argv.find((a) => !a.startsWith('--') && !/^\d+$/.test(a)) || 'pump';
 const AT = Number(opt('at', 0)), PORT = Number(opt('port', 5173));
-const RPC = 'http://127.0.0.1:8545';
+const RPC_PORT = Number(opt('rpc-port', 8545)), RPC = `http://127.0.0.1:${RPC_PORT}`;
 const HOURS_PER_SEC = { 1: 3, 3: 9 }; // the page's speeds: a day in 8 s at 1x
 
 const rpcUp = () => fetch(RPC, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}' }).then(() => true, () => false);
 if (await rpcUp()) {
-  console.log('A chain is already running on :8545. This demo needs a fresh one: stop it (kill $(pgrep -x anvil)) and run again.');
+  console.log(`A chain is already running on :${RPC_PORT}. This demo needs a fresh one: stop it (kill $(pgrep -x anvil)) or pass --rpc-port, and run again.`);
   process.exit(1);
 }
-const anvil = spawn('anvil', ['--port', '8545', '--silent'], { stdio: 'ignore' });
+const anvil = spawn('anvil', ['--port', String(RPC_PORT), '--silent'], { stdio: 'ignore' });
 process.on('exit', () => anvil.kill());
 process.on('SIGINT', () => process.exit(0));
 for (let i = 0; i < 50 && !(await rpcUp()); i++) await new Promise((r) => setTimeout(r, 100));
