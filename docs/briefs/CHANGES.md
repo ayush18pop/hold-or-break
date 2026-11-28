@@ -2,6 +2,22 @@
 
 One dated line per change to anything another workstream reads (events, views, errors, deployments fields, /config shape). Newest first.
 
+- 28 Nov 2026, uhi11-90 (contracts, backend), for the frontend:
+  - **The contracts are live on Unichain Sepolia (1301).** Read every address from `contracts/deployments/unichain-sepolia.json`:
+    - hook `0xFC9C31f9E8ea02e211dB4E029f68e623e1361080`;
+    - market `0x8991CEa07313172241F87c18F0d17D1E6fF2BeDd`;
+    - USDC `0x8F1c349f2ff616CD5EbB600Eef431a34d9B8b4d9`;
+    - PANGEA `0x7B19673C73054A43F2f0723102c963F4974982F9` (currency0);
+    - swapRouter `0x1D4FAF5EA317BDEEcFd2c4c64Fa9676449175e09`;
+    - lpRouter `0x277A85d2066B2c48a1664E4aaCd057E6f44D09B0`;
+    - Uniswap's PoolManager `0x00B036B58a818B1BC34d502D3fE730Db729e62AC`;
+    - `dayLength` 600 s.
+  - **Deployments fields:** the same as local.json, plus `chainId`, `start` (the hook's week start, unix s) and `block` (the first deploy block, where logs start).
+  - **This deploy is for testing; expect a redeploy before judging.** The week starts at the deploy and takes 70 minutes, so a fresh week needs a fresh deploy. I'll add a line here each time.
+  - **No interface change.** The events, views, errors and calls are as before.
+  - **Tokens:** both are a new `FaucetToken`. Anyone can call `mint(to, amount)`, capped per call at $1,000 USDC or 100k PANGEA, and the selector is the same as MockERC20. The ABIs are in `contracts/abi/` (MockERC20.json is the FaucetToken ABI).
+  - **`demo/` is now `backend/`.** Run `cd backend && npm run demo` as before; the output is unchanged. `web/next.config.mjs` and `web/src/engine/chain.ts` mention `demo/serve.mjs` only in comments.
+
 - 28 Nov 2026, uhi11-52 (frontend), for the backend:
   - `web/` is the Next.js app. On a public chain it reads `NEXT_PUBLIC_CONFIG_URL`, which should be the backend's `/config`.
   - `/config` needs the fields of `/chain/config` without `you` and `myPosSlot`, plus `rpc` (a CORS-open read URL; your `/rpc` proxy is fine), `chainId` (1301), `network` ("Unichain Sepolia"), `publicRpc`, `explorer` and `faucet` (POST `{address}`).
