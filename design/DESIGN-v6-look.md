@@ -177,11 +177,27 @@ Each option is a full look on the same page and layout: fonts, colour tokens, ba
 - It matches the Read's own language: a chance, like a forecast.
 - If D's glass costs too much on a phone, A is the fallback.
 
-## 5. His pick
+## 5. The pick
 
 `design/options-v6-look.html` shows all five plus "Now":
 - on the real page, laptop and phone side by side;
 - with a case switcher: awake morning, bets paused, final 6 hours, the bet sheet, week over;
 - with each option's gains and losses beside it.
 
-Waiting for the pick before building into the product.
+**Picked: D. Forecast** (28 Nov). It is built as the default look; `?look=N` shows the old page and `?look=A`–`E` the others.
+
+## 6 and 7. Build and self-check
+
+- **Contrast:** the first cut failed on the bright skies (muted text 3.7:1, faint 2.5:1, Break 2.4:1). The cards became dark glass (`rgba(7,11,16,.40)`), muted and faint went up to 74% and 56%, and Break moved to `#ff8352`. Measured on every sky:
+
+  | Text | Contrast |
+  |---|---|
+  | Main text | at least 11.2:1 |
+  | Muted | at least 6.5:1 |
+  | Faint | at least 4.4:1 |
+  | Hold | at least 7.5:1 |
+  | Break | at least 4.9:1 |
+
+- **Dead space:** 0 findings across 6 cases × 2 widths. **Console errors:** 0.
+- **A bug found later:** a `//` comment swallowed the line that turns the look on, so the page fell back to the old look unless a case set it. Fixed 28 Nov.
+- **The next pass** (less text, How it works, the live chart, the animated background) is `DESIGN-v6-simple.md`.

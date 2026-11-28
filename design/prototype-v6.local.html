@@ -395,6 +395,31 @@ html[data-look=E] .dsq{border-radius:12px}
 html[data-look=E] .rbar{height:14px;border-radius:7px}
 
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important} .stamp{clip-path:none!important}}
+
+/* ---------- simple pass (design/DESIGN-v6-simple.md) ---------- */
+.read .rk{justify-content:flex-start;align-items:baseline;gap:10px}
+.rkl{display:inline-flex;align-items:center;gap:8px;font-size:15px;color:var(--muted)}
+.sig,.rsrc{display:none!important}
+.why[hidden],.px[hidden]{display:none}
+.rkl{white-space:nowrap}
+.chead{min-height:0} .chead .ro:empty{min-height:0}
+.chartbox{height:340px}
+.side .m{font-size:12px;color:var(--muted);margin-top:-1px}
+.side .p{margin-top:6px;color:var(--text);font-weight:600}
+.cta .win{font-weight:500;opacity:.78;margin-left:8px;padding-left:10px;border-left:1px solid currentColor}
+.col{display:flex;flex-direction:column;gap:16px;position:sticky;top:12px}
+.col .slip{position:static}
+.how{padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+.how h2{font:700 15px/1.2 var(--f-head);margin:0;display:flex;justify-content:space-between;align-items:center}
+.how h2 button{font:500 12px var(--f-body);color:var(--muted);text-decoration:underline dotted var(--faint);text-underline-offset:3px}
+.how .steps li{font-size:13.5px;line-height:1.45}
+.how .h{color:var(--hold);font-weight:700} .how .b{color:var(--brk);font-weight:700}
+.how.ph{display:none}
+@media (max-width:900px){.col{display:contents} .how.dk{display:none} .how.ph{display:flex} .chartbox{height:270px} .rkl{font-size:14px}}
+html[data-look=D] .fx{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url%28%23n%29'/%3E%3C/svg%3E") 0 0/200px 200px;opacity:.05;mix-blend-mode:overlay}
+html[data-look=D] .iso{position:fixed;inset:-12%;z-index:-1;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1400' height='900' viewBox='0 0 1400 900'%3E%3Cg fill='none' stroke='white' stroke-opacity='.55' stroke-width='1'%3E%3Cpath d='M350 260 L352 264 L354 268 L355 272 L354 276 L352 279 L349 283 L345 285 L341 287 L336 289 L332 290 L328 292 L324 293 L320 294 L316 295 L312 297 L308 298 L304 298 L300 298 L296 298 L292 298 L288 297 L284 295 L280 294 L276 293 L272 292 L268 290 L264 289 L259 287 L255 285 L251 283 L248 279 L246 276 L245 272 L246 268 L248 264 L250 260 L253 257 L255 254 L258 251 L260 248 L261 246 L262 243 L263 239 L264 236 L266 233 L268 229 L270 226 L274 224 L278 222 L282 220 L286 219 L291 219 L295 218 L300 218 L305 218 L309 219 L314 219 L318 220 L322 222 L326 224 L330 226 L332 229 L334 233 L336 236 L337 239 L338 243 L339 246 L340 248 L342 251 L345 254 L347 257 L350 260Z'/%3E%3Cpath d='M420 260 L425 269 L428 278 L428 287 L425 296 L419 304 L411 311 L401 317 L391 321 L381 325 L371 328 L362 330 L353 333 L345 337 L336 340 L328 343 L319 346 L310 348 L300 349 L290 349 L281 347 L271 345 L262 343 L253 340 L244 338 L234 335 L224 332 L214 329 L204 324 L195 319 L187 312 L182 304 L179 295 L178 286 L181 277 L185 268 L190 260 L196 253 L201 246 L206 240 L209 233 L210 227 L212 219 L213 211 L215 203 L218 194 L223 187 L230 180 L238 174 L247 170 L258 167 L268 165 L279 165 L290 165 L300 165 L310 165 L321 166 L331 168 L341 170 L350 174 L359 179 L366 184 L372 191 L377 199 L380 206 L383 213 L386 220 L390 226 L395 232 L400 238 L407 245 L414 252 L420 260Z'/%3E%3Cpath d='M496 260 L502 274 L504 289 L502 303 L494 317 L483 328 L469 338 L453 346 L437 352 L421 357 L407 362 L393 367 L381 372 L369 378 L357 384 L344 390 L330 395 L315 399 L300 401 L285 401 L269 399 L254 397 L239 393 L225 389 L210 385 L194 381 L179 376 L163 370 L148 362 L135 352 L125 341 L118 328 L115 314 L116 299 L121 285 L128 272 L136 260 L143 249 L150 239 L154 229 L156 218 L157 207 L157 194 L158 181 L161 167 L167 153 L175 141 L187 131 L201 123 L217 117 L233 114 L250 112 L267 112 L284 112 L300 113 L316 114 L332 116 L347 119 L362 123 L377 128 L390 136 L401 145 L410 155 L417 166 L424 177 L430 187 L437 197 L444 206 L453 215 L464 225 L476 235 L487 247 L496 260Z'/%3E%3Cpath d='M575 260 L580 280 L580 299 L573 318 L560 336 L542 350 L522 362 L500 372 L478 380 L458 387 L440 394 L424 402 L409 411 L393 420 L377 430 L360 440 L341 447 L321 453 L300 456 L279 456 L257 454 L236 451 L216 446 L195 440 L174 434 L153 428 L132 420 L112 410 L93 399 L78 385 L66 368 L59 350 L57 331 L60 311 L67 293 L76 276 L85 260 L92 245 L97 231 L100 217 L100 202 L98 185 L97 166 L99 147 L103 128 L112 110 L125 94 L143 81 L164 71 L186 65 L210 62 L233 61 L256 61 L278 63 L300 64 L321 66 L342 68 L363 72 L383 77 L402 85 L419 95 L434 107 L447 120 L458 133 L469 147 L479 160 L490 172 L503 184 L518 197 L534 210 L550 225 L564 242 L575 260Z'/%3E%3Cpath d='M654 260 L657 285 L652 310 L639 333 L620 353 L595 370 L569 384 L542 395 L516 405 L493 415 L473 425 L455 437 L437 450 L419 465 L400 479 L378 493 L354 503 L327 511 L300 514 L272 514 L245 511 L218 506 L191 499 L165 492 L139 484 L113 474 L87 463 L63 450 L41 434 L24 415 L11 393 L5 370 L5 346 L9 322 L17 300 L26 279 L34 260 L39 242 L42 224 L40 204 L37 183 L34 161 L32 136 L34 111 L41 86 L55 64 L75 45 L99 31 L127 21 L157 15 L188 13 L217 13 L246 15 L273 16 L300 18 L326 20 L352 23 L378 27 L403 33 L427 42 L449 54 L468 68 L485 83 L501 99 L516 115 L531 130 L548 145 L567 160 L587 176 L608 194 L627 214 L643 236 L654 260Z'/%3E%3Cpath d='M731 260 L730 290 L719 319 L699 346 L672 368 L642 388 L610 403 L579 417 L552 429 L528 442 L507 457 L488 474 L469 494 L448 513 L424 533 L397 550 L367 563 L334 572 L300 575 L266 574 L232 569 L199 562 L167 553 L135 543 L104 532 L73 519 L44 504 L16 487 L-7 466 L-26 443 L-38 416 L-44 388 L-44 360 L-39 333 L-32 307 L-24 283 L-19 260 L-18 238 L-20 215 L-26 190 L-32 163 L-38 134 L-39 103 L-35 72 L-23 43 L-3 18 L25 -2 L57 -17 L94 -26 L131 -30 L168 -31 L203 -30 L237 -28 L269 -26 L300 -25 L331 -24 L362 -22 L393 -18 L423 -11 L452 -1 L479 12 L504 27 L526 45 L547 63 L567 81 L588 98 L611 116 L636 135 L661 155 L685 177 L707 203 L723 230 L731 260Z'/%3E%3Cpath d='M803 260 L795 295 L778 327 L751 357 L718 382 L683 403 L648 421 L615 437 L588 453 L564 471 L543 492 L524 516 L503 541 L479 567 L451 591 L418 612 L381 627 L341 635 L300 637 L259 634 L219 627 L181 616 L143 604 L107 591 L71 577 L37 561 L4 543 L-27 521 L-52 496 L-72 468 L-84 438 L-90 406 L-90 374 L-87 343 L-82 314 L-78 286 L-77 260 L-81 233 L-89 205 L-99 174 L-109 141 L-115 105 L-115 69 L-105 33 L-87 1 L-58 -27 L-22 -47 L19 -61 L63 -68 L107 -71 L150 -70 L190 -68 L228 -67 L264 -66 L300 -67 L336 -67 L372 -67 L408 -64 L444 -57 L479 -47 L511 -33 L541 -16 L569 3 L596 23 L622 44 L649 64 L678 86 L707 108 L737 133 L763 161 L785 192 L799 225 L803 260Z'/%3E%3Cpath d='M867 260 L853 299 L828 335 L795 366 L758 393 L719 416 L683 437 L652 457 L626 479 L604 503 L585 531 L565 562 L542 595 L514 626 L480 655 L440 677 L395 692 L348 700 L300 699 L253 693 L207 682 L163 668 L121 652 L81 636 L41 619 L3 600 L-33 578 L-66 553 L-94 524 L-114 492 L-128 458 L-135 422 L-137 387 L-137 354 L-136 321 L-137 291 L-143 260 L-153 228 L-166 194 L-180 157 L-191 117 L-196 75 L-191 33 L-175 -6 L-148 -41 L-110 -68 L-65 -88 L-15 -100 L37 -105 L87 -106 L134 -105 L178 -103 L220 -103 L260 -105 L300 -109 L341 -112 L382 -114 L425 -113 L467 -107 L508 -96 L546 -81 L582 -62 L616 -41 L648 -18 L680 5 L713 29 L746 54 L780 81 L812 111 L839 144 L859 181 L869 220 L867 260Z'/%3E%3Cpath d='M923 260 L903 302 L872 341 L835 375 L794 404 L756 430 L721 454 L692 480 L669 508 L650 540 L632 576 L611 615 L584 654 L551 691 L510 722 L462 745 L410 758 L355 762 L300 758 L247 747 L196 732 L148 715 L102 696 L57 677 L14 657 L-28 635 L-68 611 L-103 583 L-133 551 L-156 516 L-172 478 L-182 440 L-188 402 L-191 365 L-196 330 L-204 295 L-217 260 L-233 223 L-251 182 L-267 139 L-277 92 L-278 45 L-266 -2 L-241 -43 L-204 -78 L-156 -105 L-101 -122 L-43 -132 L14 -136 L69 -136 L120 -135 L167 -136 L212 -140 L256 -146 L300 -154 L346 -161 L394 -166 L443 -166 L492 -161 L539 -150 L584 -133 L625 -112 L665 -88 L703 -62 L740 -35 L778 -8 L815 22 L851 54 L884 90 L910 129 L926 172 L931 216 L923 260Z'/%3E%3Cpath d='M1086 620 L1084 625 L1083 629 L1081 633 L1079 637 L1077 641 L1075 645 L1072 649 L1068 652 L1063 655 L1058 657 L1053 658 L1048 659 L1043 660 L1039 661 L1034 663 L1030 664 L1025 667 L1020 669 L1014 671 L1008 673 L1002 674 L996 674 L989 673 L984 670 L979 666 L976 662 L973 657 L972 652 L971 648 L970 643 L969 639 L967 635 L966 632 L964 628 L962 624 L961 620 L960 616 L960 612 L960 607 L962 603 L964 599 L966 595 L969 592 L972 588 L975 584 L978 580 L982 576 L986 573 L991 570 L996 567 L1002 566 L1008 566 L1014 567 L1020 569 L1025 571 L1030 574 L1034 577 L1038 580 L1042 582 L1046 583 L1051 584 L1056 585 L1062 586 L1068 588 L1073 590 L1078 593 L1082 597 L1085 601 L1086 606 L1087 611 L1087 615 L1086 620Z'/%3E%3Cpath d='M1160 620 L1156 630 L1153 639 L1149 648 L1145 657 L1141 665 L1136 673 L1129 681 L1121 688 L1112 693 L1102 698 L1091 702 L1081 705 L1071 708 L1061 711 L1052 715 L1042 720 L1031 725 L1020 730 L1007 735 L994 738 L980 739 L967 738 L954 733 L943 726 L935 718 L928 708 L924 697 L920 687 L918 677 L915 668 L912 660 L908 653 L903 645 L898 637 L893 629 L890 620 L887 611 L887 601 L888 592 L892 583 L896 574 L902 565 L908 557 L914 549 L921 541 L928 533 L937 525 L946 518 L957 512 L969 508 L982 506 L995 507 L1008 510 L1020 514 L1031 520 L1041 525 L1050 530 L1059 535 L1068 537 L1078 539 L1089 541 L1102 542 L1115 544 L1127 548 L1139 553 L1149 560 L1157 569 L1162 579 L1164 589 L1164 600 L1162 610 L1160 620Z'/%3E%3Cpath d='M1229 620 L1224 634 L1219 648 L1214 662 L1208 675 L1202 688 L1194 700 L1185 712 L1173 723 L1160 732 L1145 739 L1130 746 L1115 752 L1100 758 L1086 764 L1071 771 L1055 780 L1038 788 L1020 796 L1000 802 L979 805 L958 805 L938 800 L920 792 L905 779 L893 765 L885 749 L878 733 L874 718 L869 704 L864 692 L857 681 L849 670 L839 659 L830 647 L821 634 L814 620 L811 605 L810 590 L813 576 L818 561 L826 548 L835 534 L845 522 L855 509 L866 497 L878 485 L892 474 L907 464 L925 457 L944 452 L963 451 L983 453 L1002 457 L1020 464 L1036 471 L1051 478 L1066 484 L1080 488 L1095 491 L1112 492 L1131 493 L1151 495 L1172 498 L1192 505 L1209 514 L1223 526 L1233 540 L1239 556 L1240 573 L1238 589 L1234 605 L1229 620Z'/%3E%3Cpath d='M1294 620 L1287 639 L1281 657 L1275 675 L1269 693 L1262 710 L1252 727 L1240 743 L1225 758 L1208 771 L1190 782 L1170 792 L1151 801 L1131 811 L1111 821 L1091 832 L1069 844 L1046 855 L1020 864 L993 870 L964 872 L937 869 L911 860 L889 846 L870 828 L856 807 L846 786 L838 766 L830 747 L823 731 L813 716 L801 702 L786 688 L771 673 L756 657 L743 639 L734 620 L729 600 L730 579 L734 559 L743 539 L754 521 L767 503 L782 486 L797 470 L812 454 L830 439 L849 425 L871 413 L894 405 L920 400 L946 399 L972 402 L997 408 L1020 416 L1041 424 L1062 431 L1082 436 L1102 439 L1125 440 L1150 440 L1177 440 L1206 443 L1234 449 L1259 459 L1281 474 L1298 492 L1308 513 L1313 535 L1312 557 L1307 579 L1301 600 L1294 620Z'/%3E%3Cpath d='M1353 620 L1346 643 L1340 665 L1335 688 L1330 710 L1322 733 L1312 755 L1298 776 L1280 795 L1260 812 L1237 827 L1213 841 L1189 854 L1164 867 L1139 881 L1112 896 L1084 910 L1053 923 L1020 933 L985 938 L950 937 L917 929 L886 914 L860 894 L839 870 L823 845 L811 820 L800 796 L789 775 L776 757 L759 740 L740 724 L718 708 L696 689 L676 669 L659 645 L648 620 L644 594 L646 567 L654 542 L667 517 L683 494 L701 473 L720 452 L740 432 L761 413 L784 395 L809 379 L836 366 L866 356 L898 351 L930 351 L962 355 L992 361 L1020 369 L1047 376 L1073 381 L1099 384 L1127 384 L1158 383 L1192 382 L1227 383 L1264 388 L1298 397 L1329 413 L1353 433 L1370 458 L1379 486 L1381 515 L1377 543 L1370 571 L1361 596 L1353 620Z'/%3E%3Cpath d='M1408 620 L1403 647 L1399 674 L1396 701 L1393 728 L1386 756 L1375 784 L1359 810 L1338 834 L1314 855 L1287 875 L1259 893 L1229 910 L1199 927 L1168 944 L1134 962 L1099 978 L1061 991 L1020 1000 L978 1002 L937 996 L898 983 L864 963 L835 937 L812 908 L793 879 L778 851 L763 826 L746 804 L725 785 L701 767 L673 749 L643 730 L614 707 L589 681 L569 652 L558 620 L556 588 L562 555 L575 525 L594 496 L615 469 L639 444 L663 420 L687 397 L713 374 L741 354 L771 336 L804 321 L840 311 L877 305 L914 305 L951 308 L986 314 L1020 320 L1052 324 L1085 327 L1118 326 L1155 324 L1194 321 L1237 319 L1281 322 L1324 330 L1364 345 L1397 367 L1422 395 L1437 427 L1443 462 L1442 497 L1435 531 L1426 563 L1416 592 L1408 620Z'/%3E%3Cpath d='M1462 620 L1460 651 L1461 682 L1461 715 L1460 748 L1454 782 L1443 815 L1425 847 L1401 876 L1372 902 L1340 925 L1306 947 L1271 967 L1234 988 L1196 1008 L1156 1027 L1113 1044 L1068 1056 L1020 1062 L972 1060 L925 1050 L882 1031 L845 1006 L813 975 L787 943 L765 911 L745 882 L724 857 L699 835 L670 816 L635 798 L598 778 L560 754 L524 726 L495 694 L476 658 L467 620 L469 581 L481 544 L500 509 L525 476 L552 446 L581 417 L610 390 L638 364 L668 339 L700 315 L735 295 L773 278 L814 266 L856 260 L899 258 L941 260 L981 263 L1020 266 L1059 268 L1098 266 L1140 262 L1185 258 L1233 254 L1285 253 L1336 259 L1385 272 L1427 294 L1461 324 L1485 360 L1497 400 L1500 441 L1495 482 L1486 520 L1475 556 L1467 589 L1462 620Z'/%3E%3Cpath d='M1517 620 L1521 655 L1527 692 L1533 730 L1534 770 L1529 810 L1516 849 L1495 886 L1467 920 L1433 950 L1395 977 L1354 1002 L1313 1026 L1270 1048 L1225 1070 L1177 1090 L1127 1106 L1074 1116 L1020 1119 L966 1113 L915 1098 L868 1074 L827 1044 L793 1010 L763 976 L737 944 L710 916 L680 892 L646 871 L606 852 L561 832 L514 809 L469 781 L429 747 L399 708 L381 665 L377 620 L385 576 L405 533 L432 494 L463 458 L496 424 L529 393 L561 363 L593 334 L626 305 L662 279 L701 255 L743 236 L788 222 L835 213 L882 209 L929 208 L975 208 L1020 207 L1065 205 L1113 200 L1163 193 L1217 187 L1274 184 L1333 186 L1390 197 L1443 217 L1487 247 L1519 285 L1540 329 L1548 376 L1547 423 L1540 469 L1530 511 L1522 549 L1517 585 L1517 620Z'/%3E%3C/g%3E%3C/svg%3E") center/cover no-repeat;opacity:.06;animation:isodrift 90s ease-in-out infinite alternate}
+@keyframes isodrift{from{transform:translate3d(-2%,-1%,0) rotate(-1.5deg) scale(1)}to{transform:translate3d(2%,1.5%,0) rotate(1.5deg) scale(1.06)}}
+@media (prefers-reduced-motion:reduce){html[data-look=D] .iso{animation:none}}
 </style>
 
 <div class="wrap">
@@ -424,7 +449,7 @@ html[data-look=E] .rbar{height:14px;border-radius:7px}
           <div class="who"><span class="tok" id="tokA">P</span><h1 id="title">PANGEA</h1><span class="phase" id="phase"></span></div>
           <div class="verdict" id="vrow"><span class="now" id="nowlbl">If today ended now</span><span class="big h" id="verdict">HOLD</span></div>
           <div class="read" id="read" hidden>
-            <div class="rk"><span><b class="num h" id="rH"></b> Hold</span><span>Break <b class="num b" id="rB"></b></span></div>
+            <div class="rk"><b class="num b" id="rB"></b><span class="rkl">chance it breaks <button class="ibtn" id="rinfo" aria-label="Why this number">i</button></span><b class="num h" id="rH" hidden></b></div>
             <div class="rbar" aria-hidden="true"><i class="h" id="rbH"></i><i class="b" id="rbB"></i></div>
             <button class="rsrc num" id="rsrc"></button>
           </div>
@@ -441,6 +466,10 @@ html[data-look=E] .rbar{height:14px;border-radius:7px}
         </div>
       </section>
 
+      <section class="card how ph" aria-label="How it works"><h2>How it works<button data-rules>All the rules</button></h2>
+        <ol class="steps"><li><span><b>Pick a side.</b> <span class="h">Hold</span>: the price stays inside the band. <span class="b">Break</span>: it leaves.</span></li>
+        <li><span><b>Bet before 18:00.</b> Bets pause while the price is outside.</span></li>
+        <li><span><b>18:00–24:00 decides.</b> The average price settles it. Winners split the losing side; 30% goes to LPs.</span></li></ol></section>
       <section class="card feed" aria-label="Live">
         <div class="feed-head"><h2>Live</h2><span class="lbl num" id="bettors"></span></div>
         <ul id="feed"></ul>
@@ -448,7 +477,13 @@ html[data-look=E] .rbar{height:14px;border-radius:7px}
       </section>
     </div>
 
-    <aside class="card slip desk" id="slipDesk" aria-label="Your action"></aside>
+    <div class="col">
+      <aside class="card slip desk" id="slipDesk" aria-label="Your action"></aside>
+      <section class="card how dk" aria-label="How it works"><h2>How it works<button data-rules>All the rules</button></h2>
+        <ol class="steps"><li><span><b>Pick a side.</b> <span class="h">Hold</span>: the price stays inside the band. <span class="b">Break</span>: it leaves.</span></li>
+        <li><span><b>Bet before 18:00.</b> Bets pause while the price is outside.</span></li>
+        <li><span><b>18:00–24:00 decides.</b> The average price settles it. Winners split the losing side; 30% goes to LPs.</span></li></ol></section>
+    </div>
   </div>
 </div>
 
@@ -468,9 +503,10 @@ const READ = {"0|launch|1":[6,10],"0|launch|0":[10,36],"0|broke|1":[21,33],"0|br
 const QP=new URLSearchParams(location.search);
 const LOOK_FONTS={A:'Barlow+Condensed:wght@500;600;700;800&family=Barlow:wght@400;500;600;700',B:'IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700',
   C:'Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600;700',D:'Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Manrope:wght@400;500;600;700;800',E:'Rubik:wght@400;500;600;700;800;900'};
-(function applyLook(){const k=(QP.get('look')||'D').toUpperCase();if(!LOOK_FONTS[k])return; // D (Forecast) picked 28 Nov; ?look=N = the old lookdocument.documentElement.dataset.look=k;
+(function applyLook(){const k=(QP.get('look')||'D').toUpperCase();if(!LOOK_FONTS[k])return; /* D (Forecast) picked 28 Nov; ?look=N = the old look */document.documentElement.dataset.look=k;
   const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+LOOK_FONTS[k]+'&display=swap';document.head.appendChild(l);
   const fx=document.createElement('div');fx.className='fx';document.body.prepend(fx);
+  if(k==='D'){const iso=document.createElement('div');iso.className='iso';document.body.prepend(iso)}
   if(k==='D')for(const m of['calm','awake','out','final','over']){const d=document.createElement('div');d.className='sky';d.dataset.m=m;document.body.prepend(d)}
   document.fonts&&document.fonts.ready.then(()=>{try{drawChart()}catch(e){}});})();
 let CH=null; // chain mode (served by demo/serve.mjs): the real contracts on a local chain. null = the offline replay
@@ -624,10 +660,10 @@ function renderScore(){
   ph.innerHTML=S.ended?'Day 7 of 7 · settled':st==='open'?`<span class="dot"></span>Day ${d+1} of 7 · bets close in ${left(BETS_CLOSE-h)}`:st==='paused'?`${lockSVG}Day ${d+1} · bets paused, price is outside the band`:`<span class="dot"></span>Day ${d+1} · final 6 hours · settles in ${left(DAY-h)}`;
   let why;
   if(S.ended) why=`Bets paid this pool's LPs <b>${fmt$(S.res.reduce((a,r)=>a+(r?r.lpTotal:0),0))}</b> this week`;
-  else if(o.avg!=null) why=`Average since 18:00: <b>${pct(o.avg)}</b>. Break needs it outside <b>${pct(o.lo)}</b> to <b>${pct(o.hi)}</b>.`;
-  else if(o.inside) why=`Breaks above <b>${pct(o.hi)}</b> or below <b>${pct(o.lo)}</b>`;
-  else why=`Break needs it to stay out here from 18:00 to 24:00.`;
-  const wt=why.replace(/\.$/,'');if(wt!==renderScore.w){renderScore.w=wt;$('whyt').innerHTML=wt}
+  else if(o.avg!=null) why=`Average since 18:00: <b>${pct(o.avg)}</b>`;
+  else why='';
+  const wt=why.replace(/\.$/,'');$('why').hidden=!wt;if(wt!==renderScore.w){renderScore.w=wt;$('whyt').innerHTML=wt}
+  $('px').parentElement.hidden=!S.ended&&S.view==='today'; // the live move is the chart's axis tag; shown here only for the week
   renderRead();
 }
 function renderRead(){
@@ -706,16 +742,15 @@ function slipHTML(where){
     const capLeft=BREAK_CAP-o.P.B;let err='';
     if(S.amt>S.bal)err='More than your balance.';else if(S.side==='break'&&S.amt>capLeft)err=`Break is near today's cap. Max ${fmt$(Math.max(0,capLeft))} more.`;else if(!(S.amt>0))err='Enter an amount.';
     const done=S.justBet&&performance.now()-S.justBet<1400&&S.mine.length,placing=CH&&CH.placing,cerr=CH&&CH.errKey===S.side+'|'+S.amt?CH.err:'';
-    return `${g}<h2>Today: Hold or Break? <span class="lbl num">${paused?'paused':'closes 18:00'}</span></h2>
+    return `${g}<h2>Will ${sc().ticker} stay in its band today?</h2>
       <div class="sides">
-        <button class="side h" data-side="hold" aria-pressed="${S.side==='hold'}" ${paused?'disabled':''}>${paused?`<span class="lock">${lockSVG}</span>`:''}<span class="n">HOLD</span><span class="p num">pays ${qH.toFixed(2)}×</span>${fairLine(rd,'hold',qH)}</button>
-        <button class="side b" data-side="break" aria-pressed="${S.side==='break'}" ${paused?'disabled':''}>${paused?`<span class="lock">${lockSVG}</span>`:''}<span class="n">BREAK</span><span class="p num">pays ${qB.toFixed(2)}×</span>${fairLine(rd,'break',qB)}</button>
+        <button class="side h" data-side="hold" aria-pressed="${S.side==='hold'}" ${paused?'disabled':''}>${paused?`<span class="lock">${lockSVG}</span>`:''}<span class="n">HOLD</span><span class="m">stays in</span><span class="p num">pays ${qH.toFixed(2)}×</span></button>
+        <button class="side b" data-side="break" aria-pressed="${S.side==='break'}" ${paused?'disabled':''}>${paused?`<span class="lock">${lockSVG}</span>`:''}<span class="n">BREAK</span><span class="m">leaves</span><span class="p num">pays ${qB.toFixed(2)}×</span></button>
       </div>
       <div class="amt"><label class="row"><span>$</span><input id="amt-${where}" inputmode="decimal" value="${S.amt}" aria-label="Amount in USDC" ${paused?'disabled':''}></label>
         <div class="chips">${[10,50,100,500].map(v=>`<button data-amt="${v}" ${paused?'disabled':''}>$${v}</button>`).join('')}</div></div>
-      <div class="receipt"><div><span>If ${S.side==='hold'?'Hold':'Break'} wins, at today's pots</span><b class="num">${fmt$(S.amt*q)}</b></div><div><span>Decided by</span><b>Average price, 18:00–24:00</b></div></div>
       ${placing?`<button class="cta" id="go-${where}" disabled>Placing on chain…</button>`:done?`<button class="cta done" id="go-${where}">${checkSVG}${fmt$(S.mine[0].amt)} on ${S.mine[0].side==='hold'?'Hold':'Break'}</button>`:
-      `<button class="cta ${paused?'':S.side==='hold'?'h':'b'}" id="go-${where}" ${!paused&&!err?'':'disabled'}>${paused?'Opens if it comes back inside':`Bet ${fmt$(S.amt)} on ${S.side==='hold'?'Hold':'Break'}`}</button>`}
+      `<button class="cta ${paused?'':S.side==='hold'?'h':'b'}" id="go-${where}" ${!paused&&!err?'':'disabled'}>${paused?'Opens if it comes back inside':`Bet ${fmt$(S.amt)} on ${S.side==='hold'?'Hold':'Break'}<span class="win num">win ${fmt$(S.amt*q)}</span>`}</button>`}
       <div class="note ${(err||cerr)&&!paused?'err':''}">${paused?'':err||cerr}</div>${myBetsHTML()}`;
   }
   if(S.role==='lp'){
@@ -759,7 +794,7 @@ function renderSlip(force,typingIn){
 function renderPbar(){
   const st=state(S.t),d=dayOf(S.t);let html;
   if(S.role==='trader'){
-    if(st==='open'){const r=readAt(sc(),S.t);html=`<button class="h" data-p="hold"><span class="n">HOLD</span><span class="p num">pays ${quote('hold',S.amt,S.t).toFixed(2)}× · fair ${fairX(1-r.p)}</span></button><button class="b" data-p="break"><span class="n">BREAK</span><span class="p num">pays ${quote('break',S.amt,S.t).toFixed(2)}× · fair ${fairX(r.p)}</span></button>`}
+    if(st==='open'){const r=readAt(sc(),S.t);html=`<button class="h" data-p="hold"><span class="n">HOLD</span><span class="p num">stays in · ${quote('hold',S.amt,S.t).toFixed(2)}×</span></button><button class="b" data-p="break"><span class="n">BREAK</span><span class="p num">leaves · ${quote('break',S.amt,S.t).toFixed(2)}×</span></button>`}
     else if(st==='paused')html=`<button class="off" data-p="hold"><span class="n">${lockSVG}HOLD</span><span class="p">paused</span></button><button class="off" data-p="break"><span class="n">${lockSVG}BREAK</span><span class="p">paused</span></button>`;
     else if(st==='over')html=`<button class="n1" data-next="1"><span class="n">${nextLabel()}</span></button>`;
     else{const mineToday=S.mine.filter(b=>b.day===d).length;html=mineToday?`<button class="off" data-p=""><span class="n">Your bets today · ${mineToday}</span><span class="p">settles in ${left(DAY-(S.t-d*DAY))}</span></button>`:`<div class="pstat"><span class="n">Bets closed</span><span class="p">day ${d+1} settles in ${left(DAY-(S.t-d*DAY))}</span></div>`}
@@ -793,6 +828,7 @@ function openInfo(tab,trig){
   $('info').innerHTML=`<h3>How it works</h3>
    <div class="seg" id="itab"><button data-t="read" aria-pressed="${tab==='read'}">Read a day</button><button data-t="rules" aria-pressed="${tab==='rules'}">Rules</button>${CH?`<button data-t="chain" aria-pressed="${tab==='chain'}">On chain</button>`:''}</div>
    <div id="ip-read" ${tab==='read'?'':'hidden'} style="display:flex;flex-direction:column;gap:12px">
+   ${r?`<div class="receipt"><div><span>Days like this that broke</span><b class="num">${r.b} of ${r.n}</b></div><div><span>Why</span><b>${r.chips.filter(c=>c[1]).map(c=>c[0]).join(' · ')||'Calm'}</b></div></div>`:''}
    <ol class="steps"><li><span><b>Big days come in runs.</b> When yesterday broke, today broke ${inTen(yb)} in 10 times. When it held, ${Math.max(1,inTen(yh))} in 10.</span></li>
    <li><span><b>Watch the first hours.</b> Swinging, or past halfway to an edge, means far more breaks. Calm by noon after a calm day: <b>${cm[0]} of ${cm[1]}</b> broke.</span></li>
    <li><span><b>Bet when it pays more than it's worth.</b> Fair payout = 1 ÷ the chance. ${ex} Payouts move as others bet until 18:00, so look for a big gap.</span></li></ol>
@@ -831,66 +867,101 @@ function weekOver(){
 }
 const nextKey=()=>{const k=Object.keys(SC);return k[(k.indexOf(S.sc)+1)%k.length]};
 
-/* ---------- chart ---------- */
+/* ---------- chart (design/DESIGN-v6-simple.md): a live betting chart. Price runs between two Break lines; outside them is the Break zone ---------- */
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function drawChart(){
-  const s=sc(),W=cv.clientWidth,H=cv.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);
-  if(!W||!H)return;
+  const s=sc(),W=cv.clientWidth,H=cv.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1),now=performance.now();
+  if(!W||!H)return;S._drawn=now;
   if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
-  const padL=12,padR=58,padT=22,padB=24,iw=W-padL-padR,ih=H-padT-padB,t=S.t,week=S.view==='week';
+  const padL=12,padR=66,padT=26,padB=24,iw=W-padL-padR,ih=H-padT-padB,t=S.t,week=S.view==='week';
   const d0=dayOf(t),x0=week?0:d0*DAY,x1=week?H_END:(d0+1)*DAY;
-  const base=week?1:open(s,d0),val=h=>week?priceAt(s,h):moveAt(s,h,d0);
-  // y range
-  let mn=Infinity,mx=-Infinity;const tEnd=Math.min(t,x1);
-  if(week){for(let d=0;d<=d0;d++){const [lo,hi]=bandOf(s,d),o=open(s,d);mn=Math.min(mn,lo*o);mx=Math.max(mx,hi*o)}}else{const [lo,hi]=bandOf(s,d0);mn=lo;mx=hi}
+  const val=h=>week?priceAt(s,h):moveAt(s,h,d0),tEnd=Math.min(t,x1);
+  const [blo,bhi]=bandOf(s,d0),BW=Math.log(bhi)-Math.log(blo);
+  // y range: today's band plus a Break zone at least ~18% of the height on each side
+  let mn=Infinity,mx=-Infinity;
+  if(week){for(let d=0;d<=d0;d++){const [lo,hi]=bandOf(s,d),o=open(s,d);mn=Math.min(mn,lo*o);mx=Math.max(mx,hi*o)}}else{mn=blo;mx=bhi}
   for(let h=x0;h<=tEnd;h+=0.5){const v=val(h);mn=Math.min(mn,v);mx=Math.max(mx,v)}{const v=val(tEnd);mn=Math.min(mn,v);mx=Math.max(mx,v)}
-  const target=[Math.log(mn)-0.1,Math.log(mx)+0.1];
+  const padY=week?0.12:Math.max(0.12,BW*0.3),target=[Math.log(mn)-padY,Math.log(mx)+padY];
   if(!S.yl||S.yl.v!==week||!isFinite(S.yl[0])){S.yl=[...target];S.yl.v=week}else{S.yl[0]+=(target[0]-S.yl[0])*0.15;S.yl[1]+=(target[1]-S.yl[1])*0.15}
-  const [y0,y1]=S.yl,X=h=>padL+(h-x0)/(x1-x0)*iw,Y=v=>padT+(1-(Math.log(v)-y0)/(y1-y0))*ih;
-  const FC=(css('--f-chart')||'Inter').trim()+', system-ui, sans-serif',F11='11px '+FC,F11b='600 11px '+FC,F12b='600 12px '+FC;
-  ctx.font=F11;ctx.textBaseline='middle';
-  // grid
-  const ticks=week?[0.25,0.5,1,2,3,5,10,20,50]:[0.5,0.67,0.8,0.9,1,1.1,1.25,1.5,2,3,5,10];
-  const tagY=week?[]:(()=>{const [l,u]=bandOf(s,d0);return[Y(u),Y(l)]})();
-  let lastY=-1e9;ticks.filter(v=>Math.log(v)>y0&&Math.log(v)<y1).filter(v=>tagY.every(ty=>Math.abs(Y(v)-ty)>=16)).sort((a,b)=>(a===1?-1:b===1?1:0)).filter(v=>{const y=Y(v);if(v!==1&&Math.abs(y-Y(1))<18)return false;return true}).sort((a,b)=>a-b).filter(v=>{const y=Y(v);if(v!==1&&Math.abs(y-lastY)<18)return false;lastY=y;return true}).forEach(v=>{const y=Y(v);ctx.strokeStyle=css('--line');ctx.lineWidth=1;ctx.setLineDash(v===1?[]:[2,4]);ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(padL+iw,y);ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle=css('--faint');ctx.textAlign='left';ctx.fillText(week?v+'×':pct(v),padL+iw+8,y)});
-  S._lab=null;
+  const [y0,y1]=S.yl,X=h=>padL+(h-x0)/(x1-x0)*iw,Y=v=>padT+(1-(Math.log(v)-y0)/(y1-y0))*ih,cl=y=>Math.max(padT,Math.min(padT+ih,y));
+  const FC=(css('--f-chart')||'Inter').trim()+', system-ui, sans-serif',F10b='700 10px '+FC,F11='11px '+FC,F11b='600 11px '+FC,F12b='700 12px '+FC;
+  const C={hold:css('--hold'),brk:css('--brk'),text:css('--text'),faint:css('--faint'),muted:css('--muted'),line:css('--line'),line2:css('--line2'),raised:css('--raised'),hink:css('--hold-ink'),bink:css('--brk-ink'),shade:css('--shade')||'rgba(255,255,255,.035)',band:css('--band')||css('--hold-soft')};
+  const rgba=(hex,a)=>{const m=hex.match(/^#([0-9a-f]{6})$/i);if(!m)return hex;const n=parseInt(m[1],16);return`rgba(${n>>16},${n>>8&255},${n&255},${a})`};
+  ctx.textBaseline='middle';
+  const vNow=val(tEnd),segIn=h=>{const d=dayOf(h),[lo,hi]=bandOf(s,d),m=moveAt(s,h,d);return m>=lo&&m<=hi},insNow=segIn(tEnd);
+  // exit flash: once, when the price leaves today's band during play
+  if(!week){const k=d0+':'+insNow;if(S._inK&&S._inK.startsWith(d0+':')&&S._inK!==k&&!insNow)S.flash=now;S._inK=k}
+  const tags=[];
   if(!week){
-    // bets close + final 6h
-    const xc=X(d0*DAY+BETS_CLOSE);ctx.fillStyle=css('--shade')||'rgba(255,255,255,.035)';ctx.fillRect(xc,padT,X(x1)-xc,ih);
-    ctx.strokeStyle=css('--line2');ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(xc,padT);ctx.lineTo(xc,padT+ih);ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle=css('--faint');ctx.textAlign='center';ctx.fillText('Final 6h decides',xc+(X(x1)-xc)/2,padT-11);
-    const [lo,hi]=bandOf(s,d0);
-    ctx.fillStyle=css('--band')||css('--hold-soft');ctx.fillRect(padL,Y(hi),iw,Y(lo)-Y(hi));
-    ctx.strokeStyle=css('--hold');ctx.globalAlpha=.6;[hi,lo].forEach(v=>{ctx.beginPath();ctx.moveTo(padL,Y(v));ctx.lineTo(padL+iw,Y(v));ctx.stroke()});ctx.globalAlpha=1;
-    S._lab=[[pct(hi),Y(hi)],[pct(lo),Y(lo)]];
-    ctx.fillStyle=css('--faint');ctx.textAlign='center';[0,6,12,18,24].forEach(hh=>ctx.fillText(String(hh%24).padStart(2,'0')+':00',Math.min(Math.max(X(d0*DAY+hh),padL+16),padL+iw-16),padT+ih+14));
+    const yHi=cl(Y(bhi)),yLo=cl(Y(blo));
+    // Break zones above and below, hatched
+    ctx.save();ctx.beginPath();ctx.rect(padL,padT,iw,yHi-padT);ctx.rect(padL,yLo,iw,padT+ih-yLo);ctx.clip();
+    const outUp=vNow>bhi,outDn=vNow<blo;
+    ctx.fillStyle=rgba(C.brk,.07);ctx.fillRect(padL,padT,iw,ih);
+    if(!insNow){ctx.fillStyle=rgba(C.brk,.10);outUp?ctx.fillRect(padL,padT,iw,yHi-padT):ctx.fillRect(padL,yLo,iw,padT+ih-yLo)}
+    ctx.strokeStyle=rgba(C.brk,.13);ctx.lineWidth=1;ctx.beginPath();for(let x=padL-ih;x<padL+iw;x+=9){ctx.moveTo(x,padT+ih);ctx.lineTo(x+ih,padT)}ctx.stroke();ctx.restore();
+    // Hold zone
+    ctx.fillStyle=C.band;ctx.fillRect(padL,yHi,iw,yLo-yHi);
+    // zone names
+    const right=X(tEnd)<padL+iw*.5,lx=right?X(d0*DAY+BETS_CLOSE)-8:padL+8; // zone names sit on the side away from the price head
+    ctx.font=F10b;ctx.textAlign=right?'right':'left';ctx.letterSpacing='1px';
+    ctx.fillStyle=rgba(C.brk,.85);if(yHi-padT>16)ctx.fillText('BREAK ↑',lx,yHi-9);if(padT+ih-yLo>16)ctx.fillText('BREAK ↓',lx,yLo+10);
+    ctx.fillStyle=rgba(C.hold,.75);ctx.fillText('HOLD',lx,yHi+11);ctx.letterSpacing='0px';
+    // the last 6 hours decide
+    const xc=X(d0*DAY+BETS_CLOSE),hNow=t-d0*DAY;ctx.fillStyle=C.shade;ctx.fillRect(xc,padT,X(x1)-xc,ih);
+    ctx.strokeStyle=C.line2;ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(xc,padT-14);ctx.lineTo(xc,padT+ih);ctx.stroke();ctx.setLineDash([]);
+    ctx.font=F10b;ctx.letterSpacing='1px';const fl=hNow<BETS_CLOSE?'BETS CLOSE':'BETS CLOSED',fw=ctx.measureText(fl).width+12;
+    ctx.fillStyle=hNow<BETS_CLOSE?C.text:C.raised;ctx.beginPath();ctx.roundRect(xc-fw,padT-22,fw,16,[4,0,0,4]);ctx.fill();ctx.fillStyle=hNow<BETS_CLOSE?css('--page'):C.muted;ctx.textAlign='left';ctx.fillText(fl,xc-fw+6,padT-14);
+    ctx.fillStyle=C.muted;ctx.fillText('DECIDES',xc+8,padT-14);ctx.letterSpacing='0px';
+    // running average in the window (what actually settles it)
+    const o=day(d0,t);if(o.avg!=null){const ya=cl(Y(o.avg)),ia=o.avg>=blo&&o.avg<=bhi;ctx.strokeStyle=ia?C.hold:C.brk;ctx.lineWidth=1.5;ctx.setLineDash([1,3]);ctx.beginPath();ctx.moveTo(xc,ya);ctx.lineTo(X(tEnd),ya);ctx.stroke();ctx.setLineDash([]);
+      ctx.font=F10b;ctx.fillStyle=ia?C.hold:C.brk;ctx.textAlign='left';ctx.fillText('AVG',xc+8,ya+(ya<padT+14?10:-9))}
+    // the two Break lines; each glows when the price gets within 15% of the band from it
+    const near=e=>{const L=Math.log(vNow),d=e===bhi?(Math.log(bhi)-L):(L-Math.log(blo));return Math.max(0,Math.min(1,1-d/(BW*0.15)))};
+    [bhi,blo].forEach(e=>{const y=Y(e),g=insNow?near(e):0;if(y<padT-1||y>padT+ih+1)return;ctx.save();ctx.strokeStyle=C.brk;ctx.globalAlpha=.55+.45*g;ctx.lineWidth=1.5+g;
+      if(g>0){ctx.shadowColor=C.brk;ctx.shadowBlur=(RM?8:8+6*Math.sin(now/260))*g}ctx.setLineDash([6,4]);ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(padL+iw,y);ctx.stroke();ctx.restore();
+      tags.push({y,txt:pct(e),kind:'edge'})});
+    ctx.font=F11;ctx.fillStyle=C.faint;ctx.textAlign='center';[0,6,12,18,24].forEach(hh=>ctx.fillText(String(hh%24).padStart(2,'0')+':00',Math.min(Math.max(X(d0*DAY+hh),padL+16),padL+iw-16),padT+ih+14));
   } else {
     for(let d=0;d<7;d++){if(d>d0)break;const [lo,hi]=bandOf(s,d),o=open(s,d),r=S.res[d];
       ctx.fillStyle=r&&r.win==='break'?css('--brk-soft'):css('--hold-soft');ctx.fillRect(X(d*DAY)+1,Y(hi*o),X((d+1)*DAY)-X(d*DAY)-2,Y(lo*o)-Y(hi*o));}
-    ctx.fillStyle=css('--faint');ctx.textAlign='center';for(let d=0;d<7;d++)ctx.fillText('D'+(d+1),X(d*DAY+12),padT+ih+14);
+    ctx.font=F11;ctx.fillStyle=C.faint;ctx.textAlign='center';for(let d=0;d<7;d++)ctx.fillText('D'+(d+1),X(d*DAY+12),padT+ih+14);
+    let lastY=-1e9;[0.25,0.5,1,2,3,5,10,20,50].filter(v=>Math.log(v)>y0&&Math.log(v)<y1).forEach(v=>{const y=Y(v);if(Math.abs(y-lastY)<18)return;lastY=y;ctx.strokeStyle=C.line;ctx.setLineDash(v===1?[]:[2,4]);ctx.beginPath();ctx.moveTo(padL,y);ctx.lineTo(padL+iw,y);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=C.faint;ctx.textAlign='left';ctx.fillText(v+'×',padL+iw+8,y)});
   }
-  // price line: white inside the band, orange outside
-  const segIn=h=>{const d=dayOf(h),[lo,hi]=bandOf(s,d),m=moveAt(s,h,d);return m>=lo&&m<=hi};
-  ctx.lineWidth=2;ctx.lineJoin='round';let prev=null;
-  for(let h=x0;h<=tEnd+1e-9;h+=0.25){const p=[X(h),Y(val(h))];if(prev){ctx.strokeStyle=segIn(h)?css('--text'):css('--brk');ctx.beginPath();ctx.moveTo(prev[0],prev[1]);ctx.lineTo(p[0],p[1]);ctx.stroke()}prev=p}
-  if(S._lab){ctx.font=F11;ctx.textAlign='left';S._lab.forEach(([l,y])=>{ctx.font=F11b;const w=ctx.measureText(l).width+10,x=padL+iw+4;ctx.fillStyle=css('--raised');ctx.strokeStyle=css('--hold');ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x,y-9,w,18,4);ctx.fill();ctx.stroke();ctx.fillStyle=css('--text');ctx.fillText(l,x+5,y)});ctx.font=F11}
-  if(prev&&!S.ended){const tx=X(tEnd),ty=Y(val(tEnd)),ins=segIn(tEnd),col=ins?css('--hold'):css('--brk');
-    ctx.fillStyle=col;ctx.beginPath();ctx.arc(tx,ty,4.5,0,7);ctx.fill();
-    const tag=week?priceAt(s,tEnd).toFixed(2)+'×':pct(val(tEnd));ctx.font=F12b;const tw=ctx.measureText(tag).width+12;
-    const gx=Math.min(tx+8,padL+iw-tw),gy=Math.max(padT+2,Math.min(ty-10,padT+ih-20));ctx.beginPath();ctx.roundRect(gx,gy,tw,20,6);ctx.fill();
-    ctx.fillStyle=ins?css('--hold-ink'):css('--brk-ink');ctx.textAlign='left';ctx.fillText(tag,gx+6,gy+10.5);ctx.font=F11}
-  // scrub readout
-  if(S.hover!=null&&S.hover>=x0&&S.hover<=tEnd){const h=S.hover,x=X(h),v=val(h);ctx.strokeStyle=css('--muted');ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(x,padT);ctx.lineTo(x,padT+ih);ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle=css('--text');ctx.beginPath();ctx.arc(x,Y(v),3.5,0,7);ctx.fill();
+  // area under the price, in the colour of where it is now
+  const pts=[];for(let h=x0;h<=tEnd+1e-9;h+=0.25)pts.push([X(h),Y(val(h)),h]);
+  if(pts.length>1){const col=insNow?C.hold:C.brk,gr=ctx.createLinearGradient(0,padT,0,padT+ih);gr.addColorStop(0,rgba(col,.26));gr.addColorStop(1,rgba(col,0));
+    ctx.save();ctx.beginPath();ctx.rect(padL,padT,iw,ih);ctx.clip();ctx.beginPath();ctx.moveTo(pts[0][0],padT+ih);pts.forEach(p=>ctx.lineTo(p[0],p[1]));ctx.lineTo(pts[pts.length-1][0],padT+ih);ctx.closePath();ctx.fillStyle=gr;ctx.fill();
+    ctx.lineWidth=2.25;ctx.lineJoin='round';ctx.lineCap='round';for(let i=1;i<pts.length;i++){ctx.strokeStyle=segIn(pts[i][2])?C.text:C.brk;ctx.beginPath();ctx.moveTo(pts[i-1][0],pts[i-1][1]);ctx.lineTo(pts[i][0],pts[i][1]);ctx.stroke()}ctx.restore()}
+  // live head: dashed line to the axis, pulsing dot, distance to the nearer Break line
+  if(pts.length&&!S.ended){const tx=X(tEnd),ty=cl(Y(vNow)),col=insNow?C.hold:C.brk;
+    ctx.strokeStyle=rgba(col,.6);ctx.lineWidth=1;ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(padL+iw,ty);ctx.stroke();ctx.setLineDash([]);
+    if(!week&&insNow&&t-d0*DAY<BETS_CLOSE){const up=Math.log(bhi)-Math.log(vNow)<Math.log(vNow)-Math.log(blo),e=up?bhi:blo,ye=Y(e),dist=Math.abs(e/vNow-1);
+      if(Math.abs(ye-ty)>26){ctx.strokeStyle=rgba(C.brk,.7);ctx.setLineDash([1,3]);ctx.beginPath();ctx.moveTo(tx,ty+(up?-7:7));ctx.lineTo(tx,ye);ctx.stroke();ctx.setLineDash([]);
+        const lbl=`${Math.round(dist*100)}% to Break`;ctx.font=F11b;const lw=ctx.measureText(lbl).width+12,lx=Math.min(tx+8,padL+iw-lw-4),ly=(ty+ye)/2;
+        ctx.fillStyle=css('--page');ctx.globalAlpha=.8;ctx.beginPath();ctx.roundRect(lx,ly-9,lw,18,9);ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=rgba(C.brk,.5);ctx.lineWidth=1;ctx.stroke();ctx.fillStyle=C.brk;ctx.textAlign='left';ctx.fillText(lbl,lx+6,ly)}}
+    if(!RM&&S.playing!==undefined){const k=(now%1600)/1600;ctx.strokeStyle=col;ctx.globalAlpha=.55*(1-k);ctx.lineWidth=2;ctx.beginPath();ctx.arc(tx,ty,5+11*k,0,7);ctx.stroke();ctx.globalAlpha=1}
+    ctx.fillStyle=col;ctx.beginPath();ctx.arc(tx,ty,4.5,0,7);ctx.fill();ctx.strokeStyle=css('--page');ctx.lineWidth=1.5;ctx.stroke();
+    tags.push({y:ty,txt:week?priceAt(s,tEnd).toFixed(2)+'×':pct(vNow),kind:'price',col,ink:insNow?C.hink:C.bink});}
+  // axis tags (TradingView): the live price wins any overlap
+  const pt=tags.find(g=>g.kind==='price');
+  tags.forEach(g=>{if(g.kind==='edge'&&pt&&Math.abs(g.y-pt.y)<20)return;const y=Math.max(padT+9,Math.min(padT+ih-9,g.y));ctx.font=g.kind==='price'?F12b:F11b;const w=Math.max(ctx.measureText(g.txt).width+12,48),x=padL+iw+4;
+    if(g.kind==='price'){ctx.fillStyle=g.col;ctx.beginPath();ctx.roundRect(x,y-11,w,22,5);ctx.fill();ctx.fillStyle=g.ink}else{ctx.fillStyle=css('--page');ctx.strokeStyle=C.brk;ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x,y-9,w,18,5);ctx.fill();ctx.stroke();ctx.fillStyle=C.brk}
+    ctx.textAlign='left';ctx.fillText(g.txt,x+6,y+.5)});
+  // exit flash
+  if(S.flash&&!RM){const k=(now-S.flash)/700;if(k<1){ctx.fillStyle=rgba(C.brk,.22*(1-k));ctx.fillRect(padL,padT,iw,ih)}else S.flash=0}
+  // crosshair
+  if(S.hover!=null&&S.hover>=x0&&S.hover<=tEnd){const h=S.hover,x=X(h),v=val(h),y=Y(v);ctx.strokeStyle=C.muted;ctx.lineWidth=1;ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(x,padT);ctx.lineTo(x,padT+ih);ctx.moveTo(padL,y);ctx.lineTo(padL+iw,y);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=C.text;ctx.beginPath();ctx.arc(x,y,3.5,0,7);ctx.fill();
     $('ro').innerHTML=`Day ${dayOf(h)+1}, ${clock(h)} · <b class="num">${week?priceAt(s,h).toFixed(2)+'× launch':pct(v)+' today'}</b>`}
-  else $('ro').textContent=week?'Price × launch price, with each day’s band':`Day ${d0+1} · price vs today’s open`;
+  else $('ro').textContent='';
   S._x0=x0;S._x1=x1;S._padL=padL;S._iw=iw;S._tEnd=tEnd;
 }
 function hoverAt(cx){const r=cv.getBoundingClientRect(),h=S._x0+(cx-r.left-S._padL)/S._iw*(S._x1-S._x0);S.hover=(h>=S._x0&&h<=S._tEnd)?h:null;drawChart()}
 cv.addEventListener('pointermove',e=>hoverAt(e.clientX));cv.addEventListener('pointerdown',e=>hoverAt(e.clientX));let hoverT=0;cv.addEventListener('pointerleave',e=>{clearTimeout(hoverT);if(e.pointerType==='touch'){hoverT=setTimeout(()=>{S.hover=null;drawChart()},2500);return}S.hover=null;drawChart()});
-function setView(v){S.view=v;$('view').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===v));S.yl=null;drawChart()}
+function setView(v){S.view=v;renderScore.w='~';$('view').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===v));S.yl=null;renderScore();drawChart()}
 $('view').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(S.ended&&b.dataset.v==='today')return;setView(b.dataset.v)});
 
 /* ---------- jump-to cases (computed from the real path) ---------- */
@@ -1064,11 +1135,12 @@ function renderAll(force){renderScore();renderDays();renderFeed();renderSlip(for
 let last=performance.now(),railTick=0;
 function frame(now){
   const dt=Math.max(0,Math.min(0.1,(now-last)/1000));last=now;
-  if(CH){chainTick();requestAnimationFrame(frame);return}
+  if(CH){chainTick();if(!RM&&now-(S._drawn||0)>30)drawChart();requestAnimationFrame(frame);return}
   if(S.playing&&!S.ended){const prev=S.t;S.t=Math.min(H_END,S.t+dt*HOURS_PER_SEC[S.speed]);
     for(let d=0;d<7;d++){if(prev<(d+1)*DAY&&S.t>=(d+1)*DAY)settleDay(d,false)}
     if(S.t>=H_END){weekOver()}renderAll(false)}
   else if(S.justBet&&now-S.justBet<1500)renderSlip(false);
+  if(!RM&&now-(S._drawn||0)>30)drawChart();
   requestAnimationFrame(frame);
 }
 function restart(t,keep){
@@ -1087,7 +1159,7 @@ $('role').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.role=b.dataset.
 $('jump').onchange=e=>{if(e.target.value==='')return;const v=+e.target.value;restart(v,true);if(v<H_END)setPlay(false);e.target.value=''};
 window.addEventListener('resize',()=>drawChart());
 function openCase(){const c=cases(),a=c.find(([l])=>l.includes('awake morning'))||c.find(([l])=>l.includes('bets open'));return a?a[1]:0}
-$('ib').onclick=e=>openInfo('rules',e.currentTarget);$('rsrc').onclick=e=>openInfo('read',e.currentTarget);
+$('ib').onclick=e=>openInfo('rules',e.currentTarget);$('rsrc').onclick=e=>openInfo('read',e.currentTarget);$('rinfo').onclick=e=>openInfo('read',e.currentTarget);document.querySelectorAll('[data-rules]').forEach(b=>b.onclick=e=>openInfo('rules',e.currentTarget));
 (async function boot(){
   if(location.protocol.startsWith('http')&&!/[?&]offline/.test(location.search)){
     try{const r=await fetch('/chain/config');if(r.ok)await chainStart(await r.json())}catch(e){CH=null}}
@@ -1099,5 +1171,5 @@ $('ib').onclick=e=>openInfo('rules',e.currentTarget);$('rsrc').onclick=e=>openIn
   requestAnimationFrame(frame);
 })();
 if(!QP.has('quiet'))setTimeout(()=>{let seen=false;try{seen=localStorage.getItem('hob-read-intro')==='1';localStorage.setItem('hob-read-intro','1')}catch(e){}
-  if(!seen)toast('New here? Read a day in 3 steps.','var(--text)','intro',{label:'Show me',fn:()=>openInfo('read',$('rsrc'))},9000)},1200);
+  if(!seen)toast('New here? Read a day in 3 steps.','var(--text)','intro',{label:'Show me',fn:()=>openInfo('read',$('rinfo'))},9000)},1200);
 </script>
