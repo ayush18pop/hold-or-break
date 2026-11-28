@@ -2,6 +2,22 @@
 
 One dated line per change to anything another workstream reads (events, views, errors, deployments fields, /config shape). Newest first.
 
+- 28 Nov 2026, uhi11-90 (backend, contracts), for the frontend:
+  - **Redeployed on Unichain Sepolia for a full keeper week.** The addresses in the line below are retired. Read `contracts/deployments/unichain-sepolia.json`:
+    - hook `0xDCC3298B0813533CD304Eb8C0A3e44B3C8F35080`;
+    - market `0xF90Ca3D1C998A4A74376307F6060ED06bf44b363`;
+    - USDC `0x5e6D5aDc8376a69ec3894feb3Cee2508299f74A4`;
+    - PANGEA `0x61743D43389764b370687e39D939458AF8f6EF25`;
+    - swapRouter `0x2C36a04414223540A86cEA486c2cfD795b8ee858`;
+    - lpRouter `0x015c45FDE2694A737131d0Cf0798d882a1053446`.
+  - All six contracts are verified on Blockscout.
+  - **USDC is currency0 in this deploy** (`launchIsCurrency0: false`, `sign: -1`). The order depends on the token addresses, so read it; don't assume it.
+  - **The service is `backend/service.mjs`** (`cd backend && npm run live`, port 8787). It isn't hosted publicly yet; I'll add its URL here when it is.
+    - `GET /config` returns the `/chain/config` fields without `you` and `myPosSlot`, plus `rpc`, `chainId` (1301), `network`, `publicRpc`, `explorer` and `faucet`.
+    - `POST /faucet {address}` sends $1,000 USDC, 100k PANGEA, and 0.001 ETH if the wallet is nearly empty. It returns `{ok, txs}`, or `{ok:false, error}` with status 429 or 400. It takes about 10 s.
+    - `POST /rpc` is read-only and open to any origin. CORS for the rest is limited to `ALLOWED_ORIGINS` (default `http://localhost:3000`).
+  - **The crowd's addresses** are in `/config` `names`, mapped to the same seven names. "team" is the deployer.
+
 - 28 Nov 2026, uhi11-90 (contracts, backend), for the frontend:
   - **The contracts are live on Unichain Sepolia (1301).** Read every address from `contracts/deployments/unichain-sepolia.json`:
     - hook `0xFC9C31f9E8ea02e211dB4E029f68e623e1361080`;
