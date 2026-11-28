@@ -6,7 +6,9 @@ import {
   setPlaying, setSpeed, placeBet, addLP, goNext, nextLabel, closeAll, closeToast, toast, readTable, fmt$, pct, pc, fairX, clock, left, esc,
   DAY, BETS_CLOSE, H_END, TEAM_DAY, LP_CUT, BREAK_CAP, POOL_LIQ, type Side, type Role,
 } from '@/engine/model';
-import { chainStart, short, type ChainConfig } from '@/engine/chain';
+import { chainStart, short, knownAccount, connectWallet, hasWallet, ZERO, type ChainConfig } from '@/engine/chain';
+
+let CFG: ChainConfig | null = null; // the public chain's config, kept for Connect and the faucet
 
 const useGame = () => useSyncExternalStore(subscribe, getVersion, getVersion);
 const html = (h: string) => ({ dangerouslySetInnerHTML: { __html: h } });
@@ -37,12 +39,12 @@ function DemoBar() {
           {jumps.map(([l, t]) => <option key={l} value={t}>{l}</option>)}
         </select>
       )}
-      <button className="ctl" id="play" aria-label={S.playing ? 'Pause' : 'Play'} onClick={() => setPlaying(!S.playing)}>
+      {(!CH || CH.drivable) && <><button className="ctl" id="play" aria-label={S.playing ? 'Pause' : 'Play'} onClick={() => setPlaying(!S.playing)}>
         {S.playing
           ? <span className="ic"><svg className="i" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></svg></span>
           : <span className="ic"><svg className="i" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" /></svg></span>}
       </button>
-      <div className="seg" id="speed">{[1, 3].map(v => <button key={v} data-v={v} aria-pressed={S.speed === v} onClick={() => setSpeed(v)}>{v}×</button>)}</div>
+      <div className="seg" id="speed">{[1, 3].map(v => <button key={v} data-v={v} aria-pressed={S.speed === v} onClick={() => setSpeed(v)}>{v}×</button>)}</div></>}
       {!CH && <button className="ctl" id="restart" onClick={() => { restart(0); resetChartScale(); }}>Restart</button>}
     </div>
   );
@@ -68,8 +70,28 @@ function Header() {
           </button>
         ))}
       </nav>
-      <div className="wallet"><span className="dot" /><span className="w">{S.wallet} ·</span><span key={S.balBump} className={`num v${S.balBump ? ' bump' : ''}`} id="bal">{fmt$(S.bal)}</span></div>
+      <Wallet />
     </header>
+  );
+}
+
+/* ---------- wallet: the local demo's account, or Connect / the faucet on a public chain ---------- */
+const readOnly = () => !!(CFG && CH && CH.you === ZERO);
+async function connect(setBusy: (s: string) => void) {
+  if (!hasWallet()) { toast('Install a wallet (MetaMask, Rabby) to bet. You can watch without one.', 'var(--text)'); return; }
+  setBusy('Connecting…'); try { if (await connectWallet(CFG!)) location.reload(); } catch { toast('Not connected.', 'var(--text)'); } setBusy('');
+}
+function Wallet() {
+  useGame();
+  const [busy, setBusy] = useState('');
+  if (readOnly()) return <button className="wallet connect" disabled={!!busy} onClick={() => connect(setBusy)}>{busy || 'Connect wallet'}</button>;
+  const faucet = CFG?.faucet && CH && S.bal < 1;
+  return (
+    <div className="wallet"><span className="dot" /><span className="w">{S.wallet} ·</span><span key={S.balBump} className={`num v${S.balBump ? ' bump' : ''}`} id="bal">{fmt$(S.bal)}</span>
+      {faucet && <button className="fau" disabled={!!busy} onClick={async () => {
+        setBusy('…'); try { const r = await fetch(CFG!.faucet!, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: CH!.you }) }); toast(r.ok ? 'Test USDC is on its way.' : 'The faucet said no. Try again in a minute.', 'var(--text)'); } catch { toast('The faucet is offline.', 'var(--text)'); } setBusy('');
+      }}>{busy || 'Get test USDC'}</button>}
+    </div>
   );
 }
 
@@ -201,6 +223,7 @@ function MyBets() {
     </div>
   );
 }
+function ConnectCTA({ where }: { where: string }) { const [busy, setBusy] = useState(''); return <button className={`cta ${S.side === 'hold' ? 'h' : 'b'}`} id={`go-${where}`} disabled={!!busy} onClick={() => connect(setBusy)}>{busy || 'Connect wallet to bet'}</button>; }
 function Slip({ where }: { where: 'desk' | 'sheet' }) {
   useGame();
   const g = where === 'sheet' ? <div className="grab" /> : null, d = dayOf(S.t), o = day(d, S.t), st = state(S.t), h = S.t - d * DAY, s = sc();
@@ -228,12 +251,13 @@ function Slip({ where }: { where: 'desk' | 'sheet' }) {
     return <>{g}<h2>Will {s.ticker} stay in its band today?</h2>
       <div className="sides">{side('hold')}{side('break')}</div>
       <Amount id={`amt-${where}`} value={S.amt} set={v => { S.amt = v; emit(); }} chips={[10, 50, 100, 500]} disabled={paused} fmt={v => `$${v}`} tag="data-amt" />
-      {placing ? <button className="cta" id={`go-${where}`} disabled>Placing on chain…</button>
+      {readOnly() && !paused ? <ConnectCTA where={where} />
+        : placing ? <button className="cta" id={`go-${where}`} disabled>Placing on chain…</button>
         : done ? <button className="cta done" id={`go-${where}`}><Check />{fmt$(S.mine[0].amt)} on {sideName(S.mine[0].side)}</button>
         : <button className={`cta ${paused ? '' : S.side === 'hold' ? 'h' : 'b'}`} id={`go-${where}`} disabled={paused || !!err} onClick={placeBet}>
             {paused ? 'Opens if it comes back inside' : <>Bet {fmt$(S.amt)} on {sideName(S.side)}<span className="win num">win {fmt$(S.amt * q)}</span></>}
           </button>}
-      <div className={`note ${(err || cerr) && !paused ? 'err' : ''}`}>{paused ? '' : err || cerr}</div><MyBets /></>;
+      <div className={`note ${(err || cerr) && !paused && !readOnly() ? 'err' : ''}`}>{paused || readOnly() ? '' : err || cerr}</div><MyBets /></>;
   }
   if (S.role === 'lp') {
     const liq = S.lps.reduce((a, l) => a + l.amt, 0), act = myLiq(d), lpToday = act ? (o.lpTotal * act) / (POOL_LIQ + act) : 0, feeToday = act * (feeAt(s, S.t) - feeAt(s, d * DAY));
@@ -353,7 +377,11 @@ export default function App() {
       if (!QP.has('offline')) {
         try {
           const r = await fetch(remote || '/chain/config');
-          if (r.ok) { const cfg = (await r.json()) as ChainConfig; await chainStart({ ...cfg, unlocked: cfg.unlocked ?? !remote, drivable: cfg.drivable ?? !remote }); }
+          if (r.ok) {
+            const cfg = (await r.json()) as ChainConfig;
+            if (remote) { CFG = cfg; cfg.you = (await knownAccount()) || ZERO; } // public chain: your wallet signs; read-only until you connect
+            await chainStart({ ...cfg, unlocked: cfg.unlocked ?? !remote, drivable: cfg.drivable ?? !remote });
+          }
         } catch { /* no chain: the offline replay */ }
       }
       if (!CH && QP.get('sc') && SC[QP.get('sc')!]) S.sc = QP.get('sc')!;

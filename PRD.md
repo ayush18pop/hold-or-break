@@ -106,9 +106,17 @@ A daily prediction market on every new token's launch week. Each day, bet whethe
 
 ## 8. Frontend
 
-The prototype in `design/prototype-v6.*` is the page. It's a match centre:
-- the Read bar and 3 signal chips;
-- today's chart with the band as axis tags;
+**The app is `web/` (Next.js, built 28 Nov).** It runs the same engine as the prototype, ported to TypeScript, and has three modes:
+- the offline replay of three real weeks (`?offline`, or when no chain answers);
+- the local chain through `demo/serve.mjs` (the default in `npm run dev`);
+- a public chain (Unichain Sepolia), when `NEXT_PUBLIC_CONFIG_URL` points at the backend's `/config`. There the visitor's wallet signs, approvals are sent when an allowance is short, and a faucet button appears at $0.
+
+How to run it is in `web/README.md`. The prototype in `design/prototype-v6.*` stays the design source.
+
+After the simple pass (28 Nov, `design/DESIGN-v6-simple.md`), the page is a match centre:
+- one number ("63% chance it breaks"), with its evidence behind (i);
+- a live betting chart: the price runs between two dashed Break lines, with hatched Break zones, a TradingView price tag, "N% to Break", the Bets close flag and a Decides window;
+- a visible How it works (3 steps);
 - the 7-day strip;
 - a live feed;
 - one action home (a slip on laptop, a pinned bar and sheet on phone);
@@ -209,6 +217,8 @@ The design notes are in `design/DESIGN-v6.md`, `DESIGN-v6-read.md`, `DESIGN-v6-c
 - **Idea report** (all versions): `../research/volatus-winning-idea.html` (the v6 tab)
 - **Prototype and design notes:** `design/`
 - **Contracts and tests:** `contracts/` (`forge test`: 24 pass)
+- **The app:** `web/` (Next.js; `web/README.md`)
 - **Live demo:** `demo/serve.mjs` (page + chain), `demo/driver.mjs` (replay), `demo/replay.mjs` (week check)
+- **Workstreams and the channel between sessions:** `docs/briefs/` (`CHANGES.md`)
 - **Backtests:** `backtest/rounds_v6.py`, `signals.py`, `read_table.py`
 - **Form text:** `docs/project-description.txt`

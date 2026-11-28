@@ -15,9 +15,12 @@ export type ChainConfig = {
   /** network label and id for the wallet */ network?: string; chainId?: number;
   /** true on the local demo: "you" is an unlocked anvil account */ unlocked?: boolean;
   /** the demo server can pause and speed up the replay */ drivable?: boolean;
+  /** public chain: where to send a visitor for test USDC (backend /faucet), and the wallet's network details */
+  faucet?: string; publicRpc?: string; explorer?: string;
 };
+export const ZERO = '0x0000000000000000000000000000000000000000';
 
-const SEL = { getDay: 'fce4b751', clocks: 'f0698435', spot: '48c85c39', isInside: '9b957bd5', balanceOf: '70a08231', claimable: 'af617a82', bet: 'b6fddc86', claim: '1c5c123f', modLiq: '5a6bcfda' };
+const SEL = { allowance: 'dd62ed3e', approve: '095ea7b3', getDay: 'fce4b751', clocks: 'f0698435', spot: '48c85c39', isInside: '9b957bd5', balanceOf: '70a08231', claimable: 'af617a82', bet: 'b6fddc86', claim: '1c5c123f', modLiq: '5a6bcfda' };
 const TOPIC = {
   bet: '0xed0eafbe837b397f4566885217b04db63a692e816ee0a3354c16396595f1002f',
   settled: '0x12a1da9ddddc4d49b1d65ece6f4afd733627c133b08bd50575bf986a3ff4f09f',
@@ -67,7 +70,7 @@ export async function chainStart(cfg: ChainConfig) {
   let ts = start, seen = 0, spotR = 1, spotSqrt = sp0, spotTick = 0, clk: { tLast: number; cum: bigint } | null = null, poolL = 0n, pendingAmt: number | null = null, marksAt = -1;
   const C: ChainView & { poll: () => Promise<void> } = {
     t: 0, inside: true, days: days as any, settled: [], claimable: [], placing: false, err: '', errKey: '', lpBusy: false, playing: !cfg.drivable, live: false, fails: 0, block: 0,
-    label: cfg.network || 'local chain', you: cfg.you, txs: [], info: { hook: dep.hook, market: dep.market, pool: pid },
+    label: cfg.network || 'local chain', drivable: !!cfg.drivable, you: cfg.you, txs: [], info: { hook: dep.hook, market: dep.market, pool: pid },
     openR: d => ratio(days[d]!.openSqrt),
     avgR: d => { const x = C.settled[d]!, o = days[d]!; return 1.0001 ** (sgn * (x.avgTick - o.openTick)); },
     avg: (d, t) => { // undefined = not known from the chain; the page falls back to its own average of the chain's prices
@@ -94,7 +97,7 @@ export async function chainStart(cfg: ChainConfig) {
     bet: async () => {
       if (C.placing || S.amt <= 0 || S.amt > S.bal || state(S.t) !== 'open') return; const d = dayOf(S.t), o = day(d, S.t); if (S.side === 'break' && S.amt > BREAK_CAP - o.P.B) return;
       const side = S.side, amt = S.amt; C.placing = true; C.errKey = ''; emit();
-      const err = await tx(dep.market, enc(SEL.bet, pid, side === 'break' ? 1 : 0, BigInt(Math.round(amt * 1e6))), `Bet ${fmt$(amt)} on ${side === 'hold' ? 'Hold' : 'Break'}`);
+      const err = (await allow(dep.usdc, dep.market, BigInt(Math.round(amt * 1e6)))) || (await tx(dep.market, enc(SEL.bet, pid, side === 'break' ? 1 : 0, BigInt(Math.round(amt * 1e6))), `Bet ${fmt$(amt)} on ${side === 'hold' ? 'Hold' : 'Break'}`));
       if (!err) { await C.poll(); await C.poll(); } // a read already in flight may predate the bet; the second one has its Bet log
       C.placing = false;
       if (err) { C.err = err; C.errKey = side + '|' + amt; emit(); return; }
@@ -106,7 +109,7 @@ export async function chainStart(cfg: ChainConfig) {
       const amt = S.lpAmt, raw = amt * 1e6, L = BigInt(Math.floor(cfg.usdcIs0 ? (raw * spotSqrt) / 2 : raw / (2 * spotSqrt)));
       // the test router owns every position, so "you" use your address as the salt: your own position
       const data = enc(SEL.modLiq, dep.currency0, dep.currency1, 3000, 60, dep.hook, -887220, 887220, L, cfg.you, 0x140, 0);
-      const err = await tx(dep.lpRouter, data, `Add ${fmt$(amt)} liquidity`);
+      const err = (await allow(dep.currency0, dep.lpRouter, MAX)) || (await allow(dep.currency1, dep.lpRouter, MAX)) || (await tx(dep.lpRouter, data, `Add ${fmt$(amt)} liquidity`));
       C.lpBusy = false;
       if (err) { toast(err.replace('Not placed', 'Not added'), 'var(--text)'); return; }
       pendingAmt = amt; await C.poll(); await C.poll();
@@ -127,6 +130,13 @@ export async function chainStart(cfg: ChainConfig) {
     const eth = (globalThis as any).ethereum; if (!eth) return { error: 'No wallet found.' };
     try { return { hash: await eth.request({ method: 'eth_sendTransaction', params: [{ from: cfg.you, to, data }] }) }; }
     catch (e: any) { return { error: e?.code === 4001 ? 'You cancelled it in your wallet.' : e?.message || 'The wallet refused it.' }; }
+  }
+  const MAX = (1n << 255n);
+  /** Approve once (to the max) when the allowance is short. The local demo pre-approves, so this is a no-op there. */
+  async function allow(token: string, spender: string, need: bigint) {
+    if (cfg.unlocked) return '';
+    const [a] = await rpc([call(token, enc(SEL.allowance, cfg.you, spender))]); if (!a.error && words(a.result)[0] >= need) return '';
+    return tx(token, enc(SEL.approve, spender, (1n << 256n) - 1n), 'Approve');
   }
   async function tx(to: string, data: string, what: string) { // simulate first, so a refusal comes back as a plain reason
     const [sim] = await rpc([['eth_call', [{ from: cfg.you, to, data }, 'latest']]]);
@@ -157,9 +167,9 @@ export async function chainStart(cfg: ChainConfig) {
         const ck = words(r[1].result); clk = { tLast: Number(ck[1]), cum: i256(ck[2]) };
         const sp = words(r[2].result); spotSqrt = Number(sp[0]) / Q96; spotR = ratio(sp[0]); spotTick = Number(i256(sp[1]));
         C.inside = words(r[3].result)[0] === 1n;
-        const bal = Number(words(r[4].result)[0]) / 1e6; if (Math.abs(bal - S.bal) > 0.005) { const up = bal > S.bal; S.bal = bal; if (up && seen) S.balBump++; }
+        const bal = cfg.you === ZERO ? 0 : Number(words(r[4].result)[0]) / 1e6; if (Math.abs(bal - S.bal) > 0.005) { const up = bal > S.bal; S.bal = bal; if (up && seen) S.balBump++; }
         poolL = BigInt(r[5].result) & ((1n << 128n) - 1n);
-        const posL = BigInt(r[6].result) & ((1n << 128n) - 1n), known = S.lps.reduce((a, l) => a + (l.L || 0n), 0n); // your position, from the chain
+        const posL = cfg.you === ZERO ? 0n : BigInt(r[6].result) & ((1n << 128n) - 1n), known = S.lps.reduce((a, l) => a + (l.L || 0n), 0n); // your position, from the chain
         if (posL > known) { const v = (cfg.usdcIs0 ? (2 * Number(posL - known)) / spotSqrt : 2 * Number(posL - known) * spotSqrt) / 1e6; S.lps.push({ t: (ts - start) / HR, amt: pendingAmt ?? Math.round(v), L: posL - known }); pendingAmt = null; }
         // donate() pays in-range liquidity pro rata, so your share is your L over the pool's L; POOL_LIQ makes the page's share formula equal that
         const poolUSD = (cfg.usdcIs0 ? (2 * Number(poolL)) / spotSqrt : 2 * Number(poolL) * spotSqrt) / 1e6, myL = S.lps.reduce((a, l) => a + (l.L || 0n), 0n), mine$ = S.lps.reduce((a, l) => a + l.amt, 0);
@@ -204,3 +214,22 @@ export async function chainStart(cfg: ChainConfig) {
   return C;
 }
 export const chainOn = () => !!CH;
+
+/* ---------- the wallet (public chain): connect, switch network ---------- */
+const eth = () => (globalThis as any).ethereum as undefined | { request(a: { method: string; params?: unknown[] }): Promise<any> };
+export const hasWallet = () => !!eth();
+/** The account the wallet already shares with this site, without a prompt. */
+export async function knownAccount(): Promise<string | null> { const e = eth(); if (!e) return null; try { const a = await e.request({ method: 'eth_accounts' }); return a?.[0] || null; } catch { return null; } }
+export async function connectWallet(cfg: ChainConfig): Promise<string | null> {
+  const e = eth(); if (!e) return null;
+  const [acct] = await e.request({ method: 'eth_requestAccounts' });
+  if (cfg.chainId) {
+    const id = '0x' + cfg.chainId.toString(16);
+    try { await e.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: id }] }); }
+    catch (err: any) {
+      if (err?.code !== 4902 || !cfg.publicRpc) throw err; // 4902: the wallet doesn't know this chain yet
+      await e.request({ method: 'wallet_addEthereumChain', params: [{ chainId: id, chainName: cfg.network || 'Unichain Sepolia', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: [cfg.publicRpc], blockExplorerUrls: cfg.explorer ? [cfg.explorer] : [] }] });
+    }
+  }
+  return acct || null;
+}

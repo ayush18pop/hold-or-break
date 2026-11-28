@@ -51,7 +51,7 @@ export interface ChainView {
   claimable: number[]; placing: boolean; err: string; errKey: string; lpBusy: boolean; playing: boolean; live: boolean; fails: number; block: number;
   price(t: number): number; openR(d: number): number; avgR(d: number): number; avg(d: number, t: number): number | null | undefined; pots(d: number, t: number): Pots;
   bet(): Promise<void>; addLP(): Promise<void>; drive(o: { playing?: boolean; speed?: number }): Promise<void>;
-  label: string; you: string; txs: { what: string; ok: boolean; block: number; hash: string }[]; info: { hook: string; market: string; pool: string };
+  label: string; you: string; drivable: boolean; txs: { what: string; ok: boolean; block: number; hash: string }[]; info: { hook: string; market: string; pool: string };
 }
 export let CH: ChainView | null = null;
 export const setChain = (c: ChainView | null) => { CH = c; };
