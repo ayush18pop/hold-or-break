@@ -233,7 +233,7 @@ function MyBets() {
     </div>
   );
 }
-function ConnectCTA({ where }: { where: string }) { const [busy, setBusy] = useState(''); return <button className={`cta ${S.side === 'hold' ? 'h' : 'b'}`} id={`go-${where}`} disabled={!!busy} onClick={() => connect(setBusy)}>{busy || 'Connect wallet to bet'}</button>; }
+function ConnectCTA({ where }: { where: string }) { const [busy, setBusy] = useState(''); return <button className={`cta ${S.role !== 'trader' || S.side === 'hold' ? 'h' : 'b'}`} id={`go-${where}`} disabled={!!busy} onClick={() => connect(setBusy)}>{busy || `Connect wallet to ${S.role === 'lp' ? 'add liquidity' : S.role === 'team' ? 'sponsor' : 'bet'}`}</button>; }
 function Slip({ where }: { where: 'desk' | 'sheet' }) {
   useGame();
   const g = <>{where === 'sheet' && <div className="grab" />}<Roles /><ClaimBar /></>, d = dayOf(S.t), o = day(d, S.t), st = state(S.t), h = S.t - d * DAY, s = sc();
