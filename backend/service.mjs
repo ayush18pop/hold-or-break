@@ -45,6 +45,15 @@ const status = () => {
   return { ...all[k.which], launches: all, healthy: Object.values(all).every((s) => s.healthy) };
 };
 
+// the home page: every launch in one read, cached for 2.5 s so many visitors cost the RPC one read
+let mk = { at: 0, p: null };
+const markets = () => {
+  if (mk.p && Date.now() - mk.at < 2500) return mk.p;
+  mk = { at: Date.now(), p: Promise.all(ks.map((x) => x.summary())).then((launches) => ({ network: NETWORK.name, chainId: NETWORK.chainId, hour: k.HOUR, launches })) };
+  mk.p.catch(() => { mk = { at: 0, p: null }; });
+  return mk.p;
+};
+
 // rate limits, kept across restarts
 let lim = { addr: {}, ip: {} };
 try { lim = JSON.parse(fs.readFileSync(STATE_FILE)); } catch { /* first run */ }
@@ -116,13 +125,14 @@ http.createServer(async (req, res) => {
   try {
     if (url === '/config' && req.method === 'GET') return reply(res, 200, config(baseUrl(req), new URLSearchParams(qs || '').get('launch')));
     if (url === '/status' && req.method === 'GET') return reply(res, 200, status());
+    if (url === '/markets' && req.method === 'GET') return reply(res, 200, await markets());
     if (url === '/faucet' && req.method === 'POST') {
       const o = JSON.parse((await body(req)) || '{}');
       const [code, out] = await faucet(String(o.address || ''), clientIp(req));
       return reply(res, code, out);
     }
     if (url === '/rpc' && req.method === 'POST') { const [code, out] = await rpcProxy(await body(req)); return reply(res, code, out); }
-    if (url === '/' && req.method === 'GET') return reply(res, 200, { service: 'hold-or-break', network: NETWORK.name, endpoints: ['GET /config', 'GET /status', 'POST /faucet', 'POST /rpc'] });
+    if (url === '/' && req.method === 'GET') return reply(res, 200, { service: 'hold-or-break', network: NETWORK.name, endpoints: ['GET /markets', 'GET /config', 'GET /status', 'POST /faucet', 'POST /rpc'] });
     reply(res, 404, { error: 'not found' });
   } catch (e) { reply(res, 500, { error: e.message }); }
 }).listen(PORT, HOST, () => console.log(`Service on http://${HOST}:${PORT}  (allowed origins: ${ORIGINS.join(', ')}; faucet wallet ${faucetAcct.address})`));

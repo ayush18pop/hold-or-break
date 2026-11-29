@@ -63,6 +63,7 @@ There is one keeper per launch, all in one process, sharing one nonce queue per 
 | Endpoint | What it does |
 |---|---|
 | `GET /config?launch=pump\|close\|calm` | Everything the page needs for one launch (default: the first), plus `launches` (`which`, `ticker`, `poolId`, `start` and `launch` of every launch on the deploy): `dep` (the deployments JSON), `poolId`, `start`, `hour`, `tick0`, `sign`, `sqrt0`, `usdcIs0`, `stateSlot`, `team`, `names` (address → bettor name), `path`, `which`, `ticker`, plus `rpc` (this service's `/rpc`), `chainId` 1301, `network`, `publicRpc`, `explorer` and `faucet` (this service's `/faucet`). It is `/chain/config` without `you` and `myPosSlot`. |
+| `GET /markets` | The home page's data: every launch's phase, move, chance, pots, payouts, LPs paid and results, in one read (cached 2.5 s). |
 | `GET /status` | The keepers. The top level is the first launch's; `launches` has each one by name, and `healthy` is true when all are. Each has `day`, `hour`, `step`, `settled[]`, `lastSettle`, `lastTx`, `bets`, `paused`, `errors`, `lastError`, `keeperEth`, `done`, `healthy`. |
 | `POST /faucet {address}` | Sends $1,000 test USDC, 100k of every launch token, and 0.001 ETH if the address has under 0.0005 (1 ETH and no limits on the fork). Each address can claim once per 12 h, and each IP 5 times a day (`TRUST_PROXY=1` behind a proxy). The faucet signs from its own wallet, which the keeper tops up. |
 | `POST /rpc` | A read-only JSON-RPC proxy to `RPC_URL`, open to any origin. Writes go through the visitor's wallet. |

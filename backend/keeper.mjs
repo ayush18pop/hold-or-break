@@ -31,6 +31,7 @@ export const chain = defineChain({
 const abi = (n) => JSON.parse(fs.readFileSync(`${ROOT}contracts/abi/${n}.json`));
 export const ABI = { HOOK: abi('HoldOrBreakHook'), MARKET: abi('HoldOrBreakMarket'), SWAP: abi('PoolSwapTest'), ERC20: abi('FaucetToken') };
 const { HOOK, MARKET, SWAP, ERC20 } = ABI;
+const TEAM_DAY_USD = 5000; // the deploy's sponsorship per day (DeployUnichain.s.sol TEAM_DAY)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const isRevert = (e) => !!e?.walk?.((x) => /Revert|ExecutionReverted/.test(x?.name || ''));
 const why = (e) => (e?.call ? `${e.call}: ` : '') + ((e?.walk?.((x) => x?.data?.errorName)?.data?.errorName) || e?.shortMessage || e?.message || String(e));
@@ -342,13 +343,32 @@ export async function createKeeper({ which = process.env.KEEPER_PATH || 'pump', 
     running = false;
   }
 
+  // one line of the home page: where this launch is today, from the chain (the same Read the page and the bots use)
+  async function summary() {
+    const now = await chainNow(), t = Math.max(0, (now - start) / HOUR), d = Math.min(DAYS, Math.floor((now - start) / DAY)), hod = t - d * 24;
+    const lpsPaid = status.settled.reduce((a, x) => a + (x ? Number(x.toLPs) / 1e6 : 0), 0);
+    const results = status.settled.map((x) => (x ? (x.broke ? 'broke' : 'held') : null));
+    const [[sq, tk]] = await Promise.all([spot()]);
+    const P = (Number(sq) / Q96) ** 2, priceUSD = usdcIs0 ? 1e12 / P : P * 1e12, tick = Number(tk);
+    const base = { which, ticker: path.ticker, poolId: pid, day: d, hod, lpsPaid, results, priceUSD };
+    if (d >= DAYS) return { ...base, phase: 'over', weekMove: Math.pow(1.0001, sign * (tick - tick0)) };
+    const [day, r] = await Promise.all([read(dep.hook, HOOK, 'getDay', [pid, d]), round(d)]);
+    const open = Number(day.openTick), hw = Number(day.halfWidth), inside = Math.abs(tick - open) <= hw;
+    const sponsorsIn = r.hold === 0n && r.brk === 0n ? TEAM_DAY_USD : 0; // the sponsor's Hold goes in with the day's first bet
+    const H = Number(r.hold) / 1e6 + sponsorsIn, B = Number(r.brk) / 1e6;
+    const phase = hod >= 18 ? 'closed' : inside ? 'open' : 'paused';
+    const rd = hod < 18 ? readAt({ d, hod: Math.floor(hod), tick, open, hw, ticksToday: todayFor === d ? [...ticksToday, tick] : [tick], yBroke: d > 0 && status.settled[d - 1]?.broke }) : null;
+    return { ...base, phase, move: Math.pow(1.0001, sign * (tick - open)), inside, chance: rd ? rd.p : null, hold: H, brk: B,
+      payHold: 1 + (0.7 * B) / (H + 10), payBreak: 1 + (0.7 * H) / (B + 10), closesInHours: Math.max(0, 18 - hod), settlesInHours: Math.max(0, 24 - hod) };
+  }
+
   const health = () => {
     const quiet = Date.now() - status.lastLoop;
     return { ...status, healthy: (status.done || quiet < 30_000) && Number(status.keeperEth ?? 1) > 0.003 && !(status.lastError && Date.now() - status.lastError.at < 60_000) };
   };
 
   return {
-    run, stop: () => { running = false; }, status: health, dep, path, pid, start, HOUR, tick0, sign, sqrt0, usdcIs0, which, keeper, send: baseSend, pub,
+    run, stop: () => { running = false; }, status: health, summary, dep, path, pid, start, HOUR, tick0, sign, sqrt0, usdcIs0, which, keeper, send: baseSend, pub,
     stateSlot: toHex(stateSlot, { size: 32 }),
     names: Object.fromEntries([[keeper.address.toLowerCase(), 'team'], ...bots.map((b) => [b.account.address.toLowerCase(), b.name])]),
   };
