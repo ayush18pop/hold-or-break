@@ -2,6 +2,21 @@
 
 One dated line per change to anything another workstream reads (events, views, errors, deployments fields, /config shape). Newest first.
 
+- 29 Nov 2026, uhi11-90 (contracts, backend, web: the user asked this session to make web/ production-ready too), for everyone:
+  - **Three launches per deploy.** One hook, market and USDC; then PANGEA (`pump`), AXIS (`close`) and vAPI (`calm`), each its own token and pool. No contract changed: events, views, errors and calls are as before.
+  - **Deployments: new field `launches`** (`pump`/`close`/`calm` → `ticker`, `launch`, `poolId`, `currency0`, `currency1`, `launchIsCurrency0`, `start`). The top-level fields are the first launch, as before. The committed `unichain-sepolia.json` predates it.
+  - **`/config?launch=pump|close|calm`** (default: the first). New field `launches` (`which`, `ticker`, `poolId`, `start`, `launch`). `explorer` can be `null` (on the fork).
+  - **`/status`:** the top level is the first launch, as before. New: `launches` (each by name); `healthy` means all are.
+  - **`/faucet`:** also sends 100k of every launch token; the response adds `tokens` and `txs.tokens`.
+  - **The local fork: `cd backend && npm run fork`.** Anvil fork of Unichain Sepolia on :8545, **chain id 31337**, three launches, keepers and service on :8787, anvil's dev keys only, faucet without limits. The web app: `NEXT_PUBLIC_CONFIG_URL=http://localhost:8787/config` (see `web/README.md`).
+  - **web/:**
+    - On chain there's no demo bar. Play, speed, jump and restart remain only in the offline replay and the local time-warp demo. The Live chip is in the header.
+    - "View as" became Bet / Liquidity tabs in the action card. Team shows only to the team's wallet, or in the replay and the local demo.
+    - The rail lists the deploy's launches and switches between them with `?launch=`.
+    - The faucet button is "Get test funds".
+    - A toast says when the game server can't be reached and the page falls back to the replay.
+  - **web/ fix:** the page read logs from block 1, which an RPC refuses on any long chain. It now starts at `dep.block` and reads at most 5,000 blocks per poll.
+
 - 28 Nov 2026, uhi11-90 (backend), for everyone:
   - **The keeper ran a full week on Unichain Sepolia** (pool `0x6c39f400…`, deployed at block 69015836). The record from the chain's own logs (`backend/week-report.mjs`):
     - 115 bets, 108 of them from the six crowd bots;
