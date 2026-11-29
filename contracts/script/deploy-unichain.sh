@@ -20,10 +20,6 @@ else
   forge script script/DeployUnichain.s.sol --rpc-url "$RPC" --broadcast
 fi
 
-# fill in the hook's real week start and the first deploy block from the chain
-RUN=broadcast/DeployUnichain.s.sol/1301/run-latest.json
-POOL=$(jq -r .poolId "$OUT"); HOOK=$(jq -r .hook "$OUT")
-START=$(cast call "$HOOK" "clocks(bytes32)(uint64,uint64,int64,uint8,uint64,int24)" "$POOL" --rpc-url "$RPC" | head -1 | awk '{print $1}')
-BLOCK=$(( $(jq -r '[.receipts[].blockNumber] | map(if type=="string" then (.|ltrimstr("0x")) else . end) | .[0]' "$RUN" | sed 's/^/0x/' ) ))
-jq --argjson s "$START" --argjson b "$BLOCK" '. + {start: $s, block: $b}' "$OUT" > "$OUT.tmp" && mv "$OUT.tmp" "$OUT"
+# fill in each launch's real week start and the first deploy block from the chain
+script/fill-starts.sh "$OUT" "$RPC" broadcast/DeployUnichain.s.sol/1301/run-latest.json
 cat "$OUT"
