@@ -26,7 +26,9 @@ function draw(cv: HTMLCanvasElement, ro: HTMLElement | null): View | null {
   if (week) { for (let d = 0; d <= d0; d++) { const [lo, hi] = bandOf(s, d), o = open(s, d); mn = Math.min(mn, lo * o); mx = Math.max(mx, hi * o); } } else { mn = blo; mx = bhi; }
   for (let h = x0; h <= tEnd; h += 0.5) { const v = val(h); mn = Math.min(mn, v); mx = Math.max(mx, v); }
   { const v = val(tEnd); mn = Math.min(mn, v); mx = Math.max(mx, v); }
-  const padY = week ? 0.12 : Math.max(0.12, BW * 0.3), target: [number, number] = [Math.log(mn) - padY, Math.log(mx) + padY];
+  const padY = week ? 0.12 : Math.max(0.12, BW * 0.3), lim = BW * 1.0; // today: at most 1 band-width of Break zone each side
+  const target: [number, number] = week ? [Math.log(mn) - padY, Math.log(mx) + padY]
+    : [Math.max(Math.log(mn), Math.log(blo) - lim) - padY, Math.min(Math.log(mx), Math.log(bhi) + lim) + padY];
   if (!mem.yl || mem.yl[2] !== week || !isFinite(mem.yl[0])) mem.yl = [target[0], target[1], week];
   else { mem.yl[0] += (target[0] - mem.yl[0]) * 0.15; mem.yl[1] += (target[1] - mem.yl[1]) * 0.15; }
   const [y0, y1] = mem.yl, X = (h: number) => padL + ((h - x0) / (x1 - x0)) * iw, Y = (v: number) => padT + (1 - (Math.log(v) - y0) / (y1 - y0)) * ih, cl = (y: number) => Math.max(padT, Math.min(padT + ih, y));
@@ -37,7 +39,13 @@ function draw(cv: HTMLCanvasElement, ro: HTMLElement | null): View | null {
   const vNow = val(tEnd), segIn = (h: number) => { const d = dayOf(h), [lo, hi] = bandOf(s, d), m = moveAt(s, h, d); return m >= lo && m <= hi; }, insNow = segIn(tEnd);
   // exit flash: once, when the price leaves today's band
   if (!week) { const k = d0 + ':' + insNow; if (mem.inK && mem.inK.startsWith(d0 + ':') && mem.inK !== k && !insNow) mem.flash = now; mem.inK = k; }
-  const tags: Tag[] = [];
+  const tags: Tag[] = [], yTicks: [number, string][] = [];
+  if (!week) { // % from today's open, at a round step that gives 4 to 6 lines
+    const lo = Math.exp(y0) - 1, hi = Math.exp(y1) - 1, span = (hi - lo) * 100, step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500].find(x => span / x <= 6) || 1000;
+    for (let k = Math.ceil((lo * 100) / step); k * step <= hi * 100; k++) { const v = 1 + (k * step) / 100; if (v <= 0) continue; const y = Y(v);
+      ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.setLineDash(k === 0 ? [] : [2, 4]); ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + iw, y); ctx.stroke(); ctx.setLineDash([]);
+      yTicks.push([y, k === 0 ? 'open' : pct(v)]); }
+  }
   if (!week) {
     const yHi = cl(Y(bhi)), yLo = cl(Y(blo));
     // Break zones above and below, hatched
@@ -69,18 +77,18 @@ function draw(cv: HTMLCanvasElement, ro: HTMLElement | null): View | null {
     [bhi, blo].forEach(e => {
       const y = Y(e), g = insNow ? near(e) : 0; if (y < padT - 1 || y > padT + ih + 1) return;
       ctx.save(); ctx.strokeStyle = C.brk; ctx.globalAlpha = 0.55 + 0.45 * g; ctx.lineWidth = 1.5 + g;
-      if (g > 0) { ctx.shadowColor = C.brk; ctx.shadowBlur = (RM ? 8 : 8 + 6 * Math.sin(now / 260)) * g; }
+      if (g > 0) { ctx.shadowColor = C.brk; ctx.shadowBlur = 8 * g; }
       ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + iw, y); ctx.stroke(); ctx.restore();
       tags.push({ y, txt: pct(e), kind: 'edge' });
     });
-    ctx.font = F11; ctx.fillStyle = C.faint; ctx.textAlign = 'center';
+    ctx.font = F11; ctx.fillStyle = C.muted; ctx.textAlign = 'center';
     [0, 6, 12, 18, 24].forEach(hh => ctx.fillText(String(hh % 24).padStart(2, '0') + ':00', Math.min(Math.max(X(d0 * DAY + hh), padL + 16), padL + iw - 16), padT + ih + 14));
   } else {
     for (let d = 0; d < 7; d++) {
       if (d > d0) break; const [lo, hi] = bandOf(s, d), o = open(s, d), r = S.res[d];
       ctx.fillStyle = r && r.win === 'break' ? css('--brk-soft') : css('--hold-soft'); ctx.fillRect(X(d * DAY) + 1, Y(hi * o), X((d + 1) * DAY) - X(d * DAY) - 2, Y(lo * o) - Y(hi * o));
     }
-    ctx.font = F11; ctx.fillStyle = C.faint; ctx.textAlign = 'center'; for (let d = 0; d < 7; d++) ctx.fillText('D' + (d + 1), X(d * DAY + 12), padT + ih + 14);
+    ctx.font = F11; ctx.fillStyle = C.muted; ctx.textAlign = 'center'; for (let d = 0; d < 7; d++) ctx.fillText('D' + (d + 1), X(d * DAY + 12), padT + ih + 14);
     let lastY = -1e9;
     [0.25, 0.5, 1, 2, 3, 5, 10, 20, 50].filter(v => Math.log(v) > y0 && Math.log(v) < y1).forEach(v => {
       const y = Y(v); if (Math.abs(y - lastY) < 18) return; lastY = y; ctx.strokeStyle = C.line; ctx.setLineDash(v === 1 ? [] : [2, 4]); ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + iw, y); ctx.stroke(); ctx.setLineDash([]);
@@ -109,15 +117,19 @@ function draw(cv: HTMLCanvasElement, ro: HTMLElement | null): View | null {
         ctx.fillStyle = C.brk; ctx.textAlign = 'left'; ctx.fillText(lbl, lx + 6, ly);
       }
     }
-    if (!RM) { const k = (now % 1600) / 1600; ctx.strokeStyle = col; ctx.globalAlpha = 0.55 * (1 - k); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(tx, ty, 5 + 11 * k, 0, 7); ctx.stroke(); ctx.globalAlpha = 1; }
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(tx, ty, 4.5, 0, 7); ctx.fill(); ctx.strokeStyle = C.page; ctx.lineWidth = 1.5; ctx.stroke();
-    tags.push({ y: ty, txt: week ? priceAt(s, tEnd).toFixed(2) + '×' : pct(vNow), kind: 'price', col, ink: insNow ? C.hink : C.bink });
+    const off = Y(vNow) < padT ? '↑ ' : Y(vNow) > padT + ih ? '↓ ' : '';
+    tags.push({ y: ty, txt: off + (week ? priceAt(s, tEnd).toFixed(2) + '×' : pct(vNow)), kind: 'price', col, ink: insNow ? C.hink : C.bink });
   }
+  // axis labels under the tags
+  ctx.font = F11; ctx.fillStyle = C.muted; ctx.textAlign = 'left';
+  const tagY = (y: number) => Math.max(padT + 9, Math.min(padT + ih - 9, y)); // where a tag is drawn (an off-scale price pins to the edge)
+  yTicks.forEach(([y, txt]) => { if (y < padT + 6 || y > padT + ih - 6 || tags.some(g => Math.abs(tagY(g.y) - y) < 18)) return; ctx.fillText(txt, padL + iw + 10, y); });
   // axis tags (TradingView): the live price wins any overlap
   const pt = tags.find(g => g.kind === 'price');
   tags.forEach(g => {
     if (g.kind === 'edge' && pt && Math.abs(g.y - pt.y) < 20) return;
-    const y = Math.max(padT + 9, Math.min(padT + ih - 9, g.y)); ctx.font = g.kind === 'price' ? F12b : F11b; const w = Math.max(ctx.measureText(g.txt).width + 12, 48), x = padL + iw + 4;
+    const y = Math.max(padT + 9, Math.min(padT + ih - 9, g.y)); ctx.font = g.kind === 'price' ? F12b : F11b; const w = Math.max(ctx.measureText(g.txt).width + 12, 48), x = Math.min(padL + iw + 4, W - w - 1); // a wide tag never runs off the canvas
     if (g.kind === 'price') { ctx.fillStyle = g.col!; ctx.beginPath(); ctx.roundRect(x, y - 11, w, 22, 5); ctx.fill(); ctx.fillStyle = g.ink!; }
     else { ctx.fillStyle = C.page; ctx.strokeStyle = C.brk; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x, y - 9, w, 18, 5); ctx.fill(); ctx.stroke(); ctx.fillStyle = C.brk; }
     ctx.textAlign = 'left'; ctx.fillText(g.txt, x + 6, y + 0.5);

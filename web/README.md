@@ -37,6 +37,24 @@ The same fields as the demo's `/chain/config`, without `you` and `myPosSlot`, pl
 - `faucet`: a URL that takes POST `{address}` and sends test USDC.
 - optional `launches`: every launch on the deploy (`which`, `ticker`, `poolId`, `start`), for the rail. The page asks for one with `?launch=`.
 
+## Pages
+
+- `/`: the home page. One card per live launch (from the backend's `/markets`), with filter chips. Without `NEXT_PUBLIC_CONFIG_URL` it goes straight to `/launch`.
+- `/launch?launch=pump|close|calm[&side=hold|break]`: one launch, with Bet, Liquidity (add and remove) and Sponsor tabs, and a Claim bar when you have winnings.
+
+## Checks (29 Nov, later, the fork, a real browser)
+
+- **Claim:** bet $20 on each side of AXIS. Day 3 held, the bar showed "$23 to claim", and Claim took the balance from $960 to $983.
+- **Liquidity:**
+  - add $1,000: a position of $1,004, made of $502 + 51k AXIS;
+  - remove 50%: the wallet went from $500 to $751.
+- **Sponsor:** $50 a day, and the list shows "You" next to the team.
+- **Home:**
+  - 3 cards from `/markets`;
+  - Hold opens `/launch?launch=calm&side=hold` with Hold picked;
+  - a card opens its launch, and the logo goes home.
+- **Phone and laptop:** 0 px overflow at 390 and 1440 px, and 0 console errors on every walk.
+
 ## Checks (29 Nov, the local fork, production build, a real browser with a stub wallet)
 
 - **A fresh visitor (no ETH, no tokens), end to end:** read-only, connect, Get test funds ($0 → $1,000 and 1 ETH), bet $50 on Hold ($950), add $500 of liquidity ("Your liquidity $500", $700), switch launch through the rail. Day 1 settled (AXIS held) and the page claimed the $57.97 win by itself ($758). 0 console errors.

@@ -22,7 +22,7 @@ export type ChainConfig = {
 };
 export const ZERO = '0x0000000000000000000000000000000000000000';
 
-const SEL = { allowance: 'dd62ed3e', approve: '095ea7b3', getDay: 'fce4b751', clocks: 'f0698435', spot: '48c85c39', isInside: '9b957bd5', balanceOf: '70a08231', claimable: 'af617a82', bet: 'b6fddc86', claim: '1c5c123f', modLiq: '5a6bcfda' };
+const SEL = { sponsorsOf: '60e45071', sponsors: '4b56006f', sponsor: '1c79d925', withdrawSponsor: 'acbb0749', allowance: 'dd62ed3e', approve: '095ea7b3', getDay: 'fce4b751', clocks: 'f0698435', spot: '48c85c39', isInside: '9b957bd5', balanceOf: '70a08231', claimable: 'af617a82', bet: 'b6fddc86', claim: '1c5c123f', modLiq: '5a6bcfda' };
 const TOPIC = {
   bet: '0xed0eafbe837b397f4566885217b04db63a692e816ee0a3354c16396595f1002f',
   settled: '0x12a1da9ddddc4d49b1d65ece6f4afd733627c133b08bd50575bf986a3ff4f09f',
@@ -33,6 +33,9 @@ const REFUSED: Record<string, string> = {
   '0xf1bc8800': 'Not placed: bets closed at 18:00.',
   '0x1392f877': "Not placed: Break is at today's cap.",
   '0x8af09ad4': 'Not placed: the week is over.',
+  '0x4015a4a6': 'This wallet already sponsors this launch.',
+  '0xd25e6c85': 'This launch already has 4 sponsors, the most it takes.',
+  '0x1f2a2005': 'Enter an amount.',
 };
 const w32 = (v: string | number | bigint) => (typeof v === 'string' ? v.replace(/^0x/, '').toLowerCase().padStart(64, '0') : BigInt.asUintN(256, BigInt(v)).toString(16).padStart(64, '0'));
 const enc = (sel: string, ...a: (string | number | bigint)[]) => '0x' + sel + a.map(w32).join('');
@@ -131,7 +134,11 @@ export async function chainStart(cfg: ChainConfig) {
       return r.error ? { error: r.error.message } : { hash: r.result };
     }
     const eth = (globalThis as any).ethereum; if (!eth) return { error: 'No wallet found.' };
-    try { return { hash: await eth.request({ method: 'eth_sendTransaction', params: [{ from: cfg.you, to, data }] }) }; }
+    // our own gas limit, with room: a call that crosses one of the hook's time boundaries (18:00, midnight) between the estimate and
+    // its block does more work (the keeper hit the same thing); wallets that estimate exactly would run out of gas
+    const [est] = await rpc([['eth_estimateGas', [{ from: cfg.you, to, data }]]]);
+    const gas = est.result ? '0x' + ((BigInt(est.result) * 13n) / 10n + 80000n).toString(16) : undefined;
+    try { return { hash: await eth.request({ method: 'eth_sendTransaction', params: [{ from: cfg.you, to, data, ...(gas ? { gas } : {}) }] }) }; }
     catch (e: any) { return { error: e?.code === 4001 ? 'You cancelled it in your wallet.' : e?.message || 'The wallet refused it.' }; }
   }
   const MAX = (1n << 255n);
@@ -150,6 +157,47 @@ export async function chainStart(cfg: ChainConfig) {
     return rc && rc.status === '0x1' ? '' : 'Not placed: the transaction reverted.';
   }
 
+  let sponsorKey = '-', sponsorTick = 0;
+  async function readSponsors(list: string[]) {
+    if (!list.length) { C.sponsors = []; return; }
+    const r = await rpc(list.map(a => call(dep.market, enc(SEL.sponsors, pid, a))));
+    C.sponsors = list.map((a, i) => { const w = words(r[i].result || '0x'); return { who: a, name: names[a.toLowerCase()] || short(a), perDay: Number(w[1] || 0n) / 1e6, balance: Number(w[2] || 0n) / 1e6, mine: a.toLowerCase() === you }; });
+    emit();
+  }
+  C.claimAll = async () => {
+    if (C.claiming) return; C.claiming = true; emit();
+    let got = 0, err = '';
+    for (let d = 0; d < 7; d++) {
+      if (!(C.claimable[d] > 0)) continue;
+      const e = await tx(dep.market, enc(SEL.claim, pid, d), `Claim day ${d + 1}`);
+      if (e) { err = e; break; }
+      got += C.claimable[d]; C.claimable[d] = 0;
+    }
+    C.claiming = false; await C.poll();
+    toast(err ? err.replace('Not placed', 'Not claimed') : `Claimed <b>${fmt$(got)}</b> to your wallet.`, err ? 'var(--text)' : 'var(--hold)');
+  };
+  C.removeLP = async (frac: number) => {
+    if (C.lpBusy || !C.pos) return; C.lpBusy = true; emit();
+    const L = frac >= 1 ? C.pos.L : (C.pos.L * BigInt(Math.round(frac * 1000))) / 1000n;
+    const data = enc(SEL.modLiq, dep.currency0, dep.currency1, 3000, 60, dep.hook, -887220, 887220, -L, cfg.you, 0x140, 0);
+    const err = await tx(dep.lpRouter, data, `Remove ${Math.round(frac * 100)}% liquidity`);
+    if (!err) { // a removal is its own entry (negative), so the history stays true and the sum matches the chain's position
+      S.lps.push({ t: C.t, amt: -(C.pos ? C.pos.usd * frac : 0), L: -L });
+      await C.poll(); await C.poll();
+      toast(`Removed ${Math.round(frac * 100)}%. The tokens and what they earned are back in your wallet.`, 'var(--text)');
+    } else toast(err.replace('Not placed', 'Not removed'), 'var(--text)');
+    C.lpBusy = false; emit();
+  };
+  C.sponsor = async (perDay: number) => {
+    const raw = BigInt(Math.round(perDay * 1e6)), left = Math.max(1, 7 - Math.floor(C.t / DAY) - ((C.t % DAY) >= BETS_CLOSE ? 1 : 0));
+    const err = (await allow(dep.usdc, dep.market, raw * BigInt(left))) || (await tx(dep.market, enc(SEL.sponsor, pid, raw), `Sponsor ${fmt$(perDay)} a day`));
+    sponsorKey = '-'; await C.poll(); return err.replace('Not placed', 'Not sponsored');
+  };
+  C.withdrawSponsor = async () => {
+    const err = await tx(dep.market, enc(SEL.withdrawSponsor, pid), 'Withdraw sponsorship');
+    sponsorKey = '-'; await C.poll(); return err.replace('Not placed', 'Not withdrawn');
+  };
+
   let busy: Promise<void> | null = null;
   C.poll = () => {
     if (busy) return busy;
@@ -166,11 +214,16 @@ export async function chainStart(cfg: ChainConfig) {
             ? ([['eth_getLogs', [{ address: dep.poolManager, topics: [TOPIC.swap, pid], fromBlock: from, toBlock: toTag }]], ['eth_getLogs', [{ address: dep.market, topics: [[TOPIC.bet, TOPIC.settled], pid], fromBlock: from, toBlock: toTag }]]] as [string, unknown[]][])
             : ([['eth_chainId', []], ['eth_chainId', []]] as [string, unknown[]][])), // no new blocks (paused): no log range
           ...need.map(d => call(dep.hook, enc(SEL.getDay, pid, d), tag)),
+          // your position's fee checkpoints and the pool's fee growth (fees owed = L × growth since), your launch tokens, the sponsors
+          ['eth_getStorageAt', [dep.poolManager, '0x' + (BigInt(myPosSlot) + 1n).toString(16), tag]], ['eth_getStorageAt', [dep.poolManager, '0x' + (BigInt(myPosSlot) + 2n).toString(16), tag]],
+          ['eth_getStorageAt', [dep.poolManager, '0x' + (BigInt(cfg.stateSlot) + 1n).toString(16), tag]], ['eth_getStorageAt', [dep.poolManager, '0x' + (BigInt(cfg.stateSlot) + 2n).toString(16), tag]],
+          dep.launch ? call(dep.launch, enc(SEL.balanceOf, cfg.you), tag) : ['eth_chainId', []], call(dep.market, enc(SEL.sponsorsOf, pid), tag),
         ]);
         if (r.some(x => x.error)) throw new Error('read failed');
         ts = parseInt(r[0].result.timestamp, 16); C.block = n;
         const ck = words(r[1].result); clk = { tLast: Number(ck[1]), cum: i256(ck[2]) };
         const sp = words(r[2].result); spotSqrt = Number(sp[0]) / Q96; spotR = ratio(sp[0]); spotTick = Number(i256(sp[1]));
+        { const P = spotSqrt * spotSqrt; C.priceUSD = cfg.usdcIs0 ? 1e12 / P : P * 1e12; } // raw price → $ per token (USDC 6 decimals, token 18)
         C.inside = words(r[3].result)[0] === 1n;
         const bal = cfg.you === ZERO ? 0 : Number(words(r[4].result)[0]) / 1e6; if (Math.abs(bal - S.bal) > 0.005) { const up = bal > S.bal; S.bal = bal; if (up && seen) S.balBump++; }
         poolL = BigInt(r[5].result) & ((1n << 128n) - 1n);
@@ -179,6 +232,16 @@ export async function chainStart(cfg: ChainConfig) {
         // donate() pays in-range liquidity pro rata, so your share is your L over the pool's L; POOL_LIQ makes the page's share formula equal that
         const poolUSD = (cfg.usdcIs0 ? (2 * Number(poolL)) / spotSqrt : 2 * Number(poolL) * spotSqrt) / 1e6, myL = S.lps.reduce((a, l) => a + (l.L || 0n), 0n), mine$ = S.lps.reduce((a, l) => a + l.amt, 0);
         setPoolLiq(myL > 0n ? (mine$ * Number(poolL - myL)) / Number(myL) : Math.max(1, poolUSD));
+        { // your position: value, halves, earned (full range, so fee growth inside = global growth since the ticks were set at deploy)
+          const X = 9 + need.length, big = (h: string) => BigInt(h || '0x0'), U = (1n << 256n) - 1n, Q128 = 1n << 128n;
+          const owed0 = (posL * ((big(r[X + 2].result) - big(r[X].result)) & U)) / Q128, owed1 = (posL * ((big(r[X + 3].result) - big(r[X + 1].result)) & U)) / Q128;
+          const P = spotSqrt * spotSqrt, toUSD = (a0: bigint, a1: bigint) => (cfg.usdcIs0 ? Number(a0) + Number(a1) / P : Number(a0) * P + Number(a1)) / 1e6;
+          const half0 = Number(posL) / spotSqrt, half1 = Number(posL) * spotSqrt; // raw amounts of token0 and token1 in a full-range position
+          C.pos = posL > 0n ? { L: posL, usd: toUSD(BigInt(Math.floor(half0)), BigInt(Math.floor(half1))) + toUSD(owed0, owed1), usdc: (cfg.usdcIs0 ? half0 : half1) / 1e6, tok: (cfg.usdcIs0 ? half1 : half0) / 1e18, earned: toUSD(owed0, owed1) } : null;
+          C.tokBal = dep.launch && cfg.you !== ZERO ? Number(words(r[X + 4].result)[0]) / 1e18 : 0;
+          const sp = words(r[X + 5].result), list = sp.slice(2, 2 + Number(sp[1] || 0n)).map(w => '0x' + w.toString(16).padStart(40, '0'));
+          if (list.join() !== sponsorKey || ++sponsorTick % 8 === 0) { sponsorKey = list.join(); void readSponsors(list); }
+        }
         need.forEach((d, i) => { const x = words(r[9 + i].result); if (x[0] === 1n) days[d] = { opened: true, hasClose: x[1] === 1n, hasEnd: x[2] === 1n, openTick: Number(i256(x[3])), hw: Number(i256(x[4])), openSqrt: x[5], cumClose: i256(x[6]) }; });
         const logs: any[] = n > seen ? [...r[7].result, ...r[8].result] : [], nums = [...new Set(logs.filter(l => !l.blockTimestamp).map(l => l.blockNumber))]; // anvil puts blockTimestamp on each log
         const times: Record<string, number> = {}; if (nums.length) { const tb = await rpc(nums.map(b => ['eth_getBlockByNumber', [b, false]] as [string, unknown[]])); tb.forEach((x, i) => (times[nums[i]] = parseInt(x.result.timestamp, 16))); }
@@ -200,7 +263,7 @@ export async function chainStart(cfg: ChainConfig) {
         for (const d of newSettled.sort((a, b) => a - b)) {
           if (S.mine.some(b => b.day === d)) {
             const [c] = await rpc([call(dep.market, enc(SEL.claimable, pid, d, cfg.you))]); C.claimable[d] = Number(words(c.result!)[0]) / 1e6;
-            settleDay(d, !C.live); if (C.claimable[d] > 0) await tx(dep.market, enc(SEL.claim, pid, d), `Claim day ${d + 1}`); // auto-claim
+            settleDay(d, !C.live); // winnings wait for your Claim (one wallet prompt you asked for, not a surprise one)
           } else settleDay(d, !C.live);
         }
         if (C.fails >= 3) toast('Chain is back.', 'var(--text)'); C.fails = 0;

@@ -52,6 +52,20 @@ export interface ChainView {
   price(t: number): number; openR(d: number): number; avgR(d: number): number; avg(d: number, t: number): number | null | undefined; pots(d: number, t: number): Pots;
   bet(): Promise<void>; addLP(): Promise<void>; drive(o: { playing?: boolean; speed?: number }): Promise<void>;
   label: string; you: string; drivable: boolean; txs: { what: string; ok: boolean; block: number; hash: string }[]; info: { hook: string; market: string; pool: string };
+  /** your liquidity position, read from the PoolManager: value now, its two halves, and what it has earned (swap fees + bet payouts) */
+  pos?: { L: bigint; usd: number; usdc: number; tok: number; earned: number } | null;
+  /** the launch token's price in USDC now, from the pool's sqrtPrice */
+  priceUSD?: number;
+  /** your launch-token balance (adding liquidity needs both tokens) */
+  tokBal?: number;
+  /** the pool's sponsors: perDay goes on Hold at each day's open; balance is what is left to stake */
+  sponsors?: { who: string; name: string; perDay: number; balance: number; mine: boolean }[];
+  removeLP?(frac: number): Promise<void>;
+  /** claim every settled day you won and haven't claimed */
+  claimAll?(): Promise<void>;
+  claiming?: boolean;
+  sponsor?(perDay: number): Promise<string>;
+  withdrawSponsor?(): Promise<string>;
 }
 export let CH: ChainView | null = null;
 export const setChain = (c: ChainView | null) => { CH = c; };
@@ -183,7 +197,7 @@ export function settleDay(d: number, quiet: boolean) {
   if (CH) { const x = CH.settled[d]!; o.win = x.broke ? 'break' : 'hold'; o.lpTotal = x.toLPs; const W = x.broke ? x.brk : x.hold, L = x.broke ? x.hold : x.brk; o.multWin = W > 0 ? 1 + (L - x.toLPs) / W : 1; o.m = CH.avgR(d); }
   const mult = o.multWin;
   for (const b of S.mine) if (b.day === d) { staked += b.amt; if (b.side === o.win) mine += b.amt * mult; }
-  if (CH) mine = CH.claimable[d] || 0;
+  if (CH && CH.claimable[d]) mine = CH.claimable[d]; // unclaimed: the chain's exact figure; claimed already: the pool-style payout above
   const liq = myLiq(d), lpMine = liq ? (o.lpTotal * liq) / (POOL_LIQ + liq) : 0, feeMine = liq * dayFee(sc(), d);
   const team = o.win === 'hold' ? (TEAM_DAY / o.P.H) * (1 - LP_CUT) * o.P.B : -TEAM_DAY;
   S.res[d] = { ...o, mine, staked, lpMine, feeMine, team }; if (!CH) S.bal += mine + lpMine;

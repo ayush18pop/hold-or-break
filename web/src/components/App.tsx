@@ -56,7 +56,7 @@ function Header() {
   const pick = (k: string) => { if (k === S.sc) return; const t = S.ended ? null : S.t, pl = S.playing; S.sc = k; restart(t ?? openCase()); if (t != null) { S.playing = pl; emit(); } resetChartScale(); };
   return (
     <header>
-      <div className="logo"><i />Hold or Break</div>
+      <a className="logo" href={CFG ? '/' : '/launch'} aria-label="Hold or Break: all launches"><i />Hold or Break</a>
       <nav className="rail" id="rail" aria-label="Live launches">
         {L && L.filter(l => l.which !== S.sc).length > 0 && rows.length === 1 ? L.map(l => {
           if (l.which !== S.sc) { const n = dayNo(l.start); return <a key={l.which} className="lchip" href={`?launch=${l.which}`}><b>{l.ticker}</b><span className="x num">{n > 7 ? 'Week over' : `D${Math.max(1, n)}`}</span></a>; }
@@ -130,6 +130,7 @@ function Score() {
         <div className="read" id="read">
           <div className="rk"><b className="num b" id="rB">{pc(r.p)}</b><span className="rkl">chance it breaks <button className="ibtn" id="rinfo" aria-label="Why this number" onClick={() => { S.info = 'read'; emit(); }}>i</button></span></div>
           <div className="rbar" aria-hidden="true"><i className="h" style={{ flexGrow: Math.max(1 - r.p, 0.01) }} /><i className="b" style={{ flexGrow: Math.max(r.p, 0.01) }} /></div>
+          <div className="src1">{r.out ? `Outside the band: ${r.b} of ${r.n} days like this broke` : `${r.b} of ${r.n} similar launch days broke`}</div>
         </div>
       )}
       {(S.ended || S.view === 'week') && <div className="px"><div className="x num" id="px">{S.ended ? pct(priceAt(s, H_END)) : pct(o.spot)}</div><div className="sub">{S.ended ? 'since launch' : 'today'}</div></div>}
@@ -175,7 +176,7 @@ function Feed() {
   for (const m of s.marks) { if (m.t > S.t) continue; out.push({ t: m.t, h: m.kind === 'open' ? `<b>Day ${m.day + 1}</b> opens · ${s.ticker} team put <span class="num">${fmt$(TEAM_DAY)}</span> on <span class="sideH">Hold</span>` : m.kind === 'out' ? m.txt.replace('left the band', '<span class="sideB">left the band</span>') : m.txt, av: m.kind === 'open' ? s.ticker[0] : '', sys: m.kind !== 'open' }); }
   S.res.forEach((r, d) => { if (r) out.push({ t: (d + 1) * DAY - 0.001, h: `<b>Day ${d + 1}</b> <span class="${r.win === 'hold' ? 'sideH' : 'sideB'}">${r.win === 'hold' ? 'held' : 'broke'}</span> at ${pct(r.m)}${r.lpTotal >= 1 ? ` · LPs got <span class="num">${fmt$(r.lpTotal)}</span>` : ''}`, av: '', sys: true }); });
   for (const b of S.mine) if (b.t <= S.t) out.push({ t: b.t, h: `<b>You</b> bet <span class="num">${fmt$(b.amt)}</span> on <span class="${sideCls(b.side)}">${sideName(b.side)}</span>`, av: 'YOU' });
-  for (const l of S.lps) if (l.t <= S.t) out.push({ t: l.t, h: `<b>You</b> added <span class="num">${fmt$(l.amt)}</span> liquidity`, av: 'YOU' });
+  for (const l of S.lps) if (l.t <= S.t) out.push({ t: l.t, h: `<b>You</b> ${l.amt < 0 ? 'removed' : 'added'} <span class="num">${fmt$(Math.abs(l.amt))}</span> liquidity`, av: 'YOU' });
   out.sort((a, b) => b.t - a.t);
   const prev = useRef(out.length), fresh = out.length > prev.current; useEffect(() => { prev.current = out.length; });
   const P = pots(dayOf(S.t), S.t);
@@ -235,7 +236,7 @@ function MyBets() {
 function ConnectCTA({ where }: { where: string }) { const [busy, setBusy] = useState(''); return <button className={`cta ${S.side === 'hold' ? 'h' : 'b'}`} id={`go-${where}`} disabled={!!busy} onClick={() => connect(setBusy)}>{busy || 'Connect wallet to bet'}</button>; }
 function Slip({ where }: { where: 'desk' | 'sheet' }) {
   useGame();
-  const g = where === 'sheet' ? <div className="grab" /> : null, d = dayOf(S.t), o = day(d, S.t), st = state(S.t), h = S.t - d * DAY, s = sc();
+  const g = <>{where === 'sheet' && <div className="grab" />}<Roles /><ClaimBar /></>, d = dayOf(S.t), o = day(d, S.t), st = state(S.t), h = S.t - d * DAY, s = sc();
   const next = <button className="cta n" onClick={goNext}>{nextLabel()}</button>;
   if (S.role === 'trader') {
     if (st === 'over') {
@@ -266,8 +267,11 @@ function Slip({ where }: { where: 'desk' | 'sheet' }) {
         : <button className={`cta ${paused ? '' : S.side === 'hold' ? 'h' : 'b'}`} id={`go-${where}`} disabled={paused || !!err} onClick={placeBet}>
             {paused ? 'Opens if it comes back inside' : <>Bet {fmt$(S.amt)} on {sideName(S.side)}<span className="win num">win {fmt$(S.amt * q)}</span></>}
           </button>}
-      <div className={`note ${(err || cerr) && !paused && !readOnly() ? 'err' : ''}`}>{paused || readOnly() ? '' : err || cerr}</div><MyBets /></>;
+      {paused ? <div className="why-paused"><Lock /><span><b>Bets are paused:</b> the price is outside today&apos;s Hold zone, where a Break bet would be almost free money. They reopen if it comes back inside before 18:00.</span></div>
+        : <div className={`note ${(err || cerr) && !readOnly() ? 'err' : ''}`}>{readOnly() ? '' : err || cerr}</div>}<MyBets /></>;
   }
+  if (S.role === 'lp' && CH && CH.pos !== undefined) return <>{g}<LPChain /></>;
+  if (S.role === 'team' && CH && CH.sponsors !== undefined) return <>{g}<SponsorChain /></>;
   if (S.role === 'lp') {
     const liq = S.lps.reduce((a, l) => a + l.amt, 0), act = myLiq(d), lpToday = act ? (o.lpTotal * act) / (POOL_LIQ + act) : 0, feeToday = act * (feeAt(s, S.t) - feeAt(s, d * DAY));
     const week = S.res.reduce((a, r) => a + (r ? r.lpMine : 0), 0), lim = (CH ? 2 : 1) * S.bal, over = S.lpAmt > lim;
@@ -291,16 +295,87 @@ function Slip({ where }: { where: 'desk' | 'sheet' }) {
     <div className="note">{note}</div></>;
 }
 
-/* ---------- what you do here: bet, add liquidity, or (the token team only) the team's Hold money ---------- */
+/* ---------- what you do here: bet, provide liquidity, or sponsor Hold (any wallet; the token team usually does) ---------- */
 function Roles() {
   useGame();
-  const isTeam = !CFG || !CH || CH.you.toLowerCase() === CFG.team.toLowerCase(); // the replay and the local demo show every view
-  const list: Role[] = isTeam ? ['trader', 'lp', 'team'] : ['trader', 'lp'];
+  const list: Role[] = ['trader', 'lp', 'team'];
   return (
     <div className="seg roles" id="role" role="tablist" aria-label="What you do">
-      {list.map(r => <button key={r} role="tab" data-v={r} aria-selected={S.role === r} aria-pressed={S.role === r} onClick={() => { S.role = r; emit(); }}>{r === 'trader' ? 'Bet' : r === 'lp' ? 'Liquidity' : 'Team'}</button>)}
+      {list.map(r => <button key={r} role="tab" data-v={r} aria-selected={S.role === r} aria-pressed={S.role === r} onClick={() => { S.role = r; emit(); }}>{r === 'trader' ? 'Bet' : r === 'lp' ? 'Liquidity' : 'Sponsor'}</button>)}
     </div>
   );
+}
+
+/* ---------- your winnings: one Claim for every day you won ---------- */
+function ClaimBar() {
+  useGame();
+  if (!CH || !CH.claimAll) return null;
+  const days = CH.claimable.map((v, d) => [v, d] as const).filter(([v]) => v > 0), total = days.reduce((a, [v]) => a + v, 0);
+  if (!days.length) return null;
+  return (
+    <div className="claimbar">
+      <span><b className="num">{fmt$(total)}</b> to claim<small>{days.length === 1 ? `Day ${days[0][1] + 1}` : `${days.length} days`} won</small></span>
+      <button className="cta h" disabled={CH.claiming} onClick={() => CH!.claimAll!()}>{CH.claiming ? 'Claiming…' : 'Claim'}</button>
+    </div>
+  );
+}
+
+/* ---------- liquidity on chain: what you have, what it earned, add or remove ---------- */
+function LPChain() {
+  useGame();
+  const [mode, setMode] = useState<'add' | 'remove'>('add'), [frac, setFrac] = useState(0.5);
+  const s = sc(), p = CH!.pos, busy = CH!.lpBusy, d = dayOf(S.t), o = day(d, S.t);
+  const needUSDC = S.lpAmt / 2, needTok = needUSDC / Math.max(1e-12, priceUSD()), short$ = needUSDC > S.bal, shortTok = needTok > (CH!.tokBal ?? 0);
+  const m = p ? mode : 'add';
+  const a = S.lpAmt > 0 ? S.lpAmt : 1000, today = (o.lpTotal * a) / (POOL_LIQ + a);
+  return <>
+    <h2>{p ? <>Your liquidity <span className="lbl num">{fmt$(p.usd)}</span></> : <>Add liquidity <span className="lbl">{s.ticker} / USDC</span></>}</h2>
+    {p ? <div className="receipt">
+      <div><span>In the pool</span><b className="num">{fmt$(p.usdc)} + {fmtTok(p.tok)} {s.ticker}</b></div>
+      <div><span>Earned so far</span><b className="num sideH">+{fmt$(p.earned)}</b></div>
+    </div> : !S.ended && <div className="receipt">
+      <div><span>{fmt$(a)} would earn from bets today</span><b className="num">{fmt$(today)}</b></div>
+    </div>}
+    {p && !S.ended && <div className="seg lpmode" role="tablist">{(['add', 'remove'] as const).map(k => <button key={k} aria-pressed={m === k} onClick={() => setMode(k)}>{k === 'add' ? 'Add' : 'Remove'}</button>)}</div>}
+    {m === 'add' && !S.ended && <>
+      <Amount id="lpamt" value={S.lpAmt} set={v => { S.lpAmt = v; emit(); }} chips={[500, 1000, 2500, 5000]} fmt={fmt$} tag="data-lpamt" />
+      {busy ? <button className="cta n" disabled>Adding on chain…</button>
+        : <button className="cta n" id="lpgo" disabled={!(S.lpAmt > 0) || short$ || shortTok} onClick={addLP}>Add {fmt$(S.lpAmt)}</button>}
+      <div className={`note ${short$ || shortTok ? 'err' : ''}`}>{short$ ? `Needs ${fmt$(needUSDC)} USDC. You have ${fmt$(S.bal)}.` : shortTok ? `Needs ${fmtTok(needTok)} ${s.ticker}. You have ${fmtTok(CH!.tokBal ?? 0)}.` : `Takes ${fmt$(needUSDC)} USDC + ${fmtTok(needTok)} ${s.ticker}.`}</div>
+    </>}
+    {(m === 'remove' || (S.ended && p)) && <>
+      <div className="chips fr">{[0.25, 0.5, 1].map(f => <button key={f} aria-pressed={frac === f} onClick={() => setFrac(f)}>{f === 1 ? 'All' : f * 100 + '%'}</button>)}</div>
+      {busy ? <button className="cta n" disabled>Removing on chain…</button>
+        : <button className="cta n" id="lprm" onClick={() => CH!.removeLP!(frac)}>Remove {frac === 1 ? 'all' : frac * 100 + '%'} · {fmt$(p!.usd * frac)}</button>}
+      <div className="note">Back to your wallet: {fmt$(p!.usdc * frac)} + {fmtTok(p!.tok * frac)} {s.ticker}, earnings included.</div>
+    </>}
+  </>;
+}
+const fmtPrice = (v: number) => (v >= 1 ? v.toFixed(2) : v >= 0.01 ? v.toFixed(4) : v.toPrecision(3));
+const fmtTok = (v: number) => (v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e4 ? Math.round(v / 1e3) + 'k' : v >= 100 ? Math.round(v).toLocaleString('en-US') : v.toFixed(2));
+/** the launch token's price in USDC now (the chain's spot; the model's launch price is $0.01) */
+const priceUSD = () => CH?.priceUSD || 0.01 * priceAt(sc(), S.t);
+
+/* ---------- sponsor Hold: the token team (or anyone) puts money on Hold every day ---------- */
+function SponsorChain() {
+  useGame();
+  const [per, setPer] = useState(1000), [busy, setBusy] = useState(''), [err, setErr] = useState('');
+  const s = sc(), list = CH!.sponsors || [], mine = list.find(x => x.mine), d = dayOf(S.t), h = S.t - d * DAY;
+  const daysLeft = Math.max(0, 7 - d - (h >= BETS_CLOSE ? 1 : 0)), total = per * daysLeft, full = list.length >= 4;
+  const go = async (fn: () => Promise<string>, label: string) => { setBusy(label); setErr(''); const e = await fn(); setBusy(''); if (e) setErr(e); else toast(label === 'w' ? 'Withdrawn to your wallet.' : `You sponsor ${fmt$(per)} of Hold a day.`, 'var(--text)'); };
+  return <>
+    <h2>Sponsor Hold <span className="lbl">{s.ticker}</span></h2>
+    <div className="note" style={{ marginTop: -6 }}>Puts money on Hold every day. Calm days win the Break bets; wild days pay LPs.</div>
+    {list.length > 0 && <div className="receipt">{list.map(x => <div key={x.who}><span>{x.mine ? 'You' : x.name}</span><b className="num">{fmt$(x.perDay)}/day <span className="mut">· {fmt$(x.balance)} left</span></b></div>)}</div>}
+    {mine ? (S.ended
+      ? (mine.balance > 0 ? <button className="cta n" disabled={!!busy} onClick={() => go(CH!.withdrawSponsor!, 'w')}>{busy ? 'Withdrawing…' : `Withdraw ${fmt$(mine.balance)}`}</button> : null)
+      : <div className="note">Your {fmt$(mine.perDay)} goes on Hold at each day's open. Anything not staked comes back after day 7.</div>)
+      : !S.ended && daysLeft > 0 && !full && !readOnly() ? <>
+        <Amount id="spamt" value={per} set={setPer} chips={[500, 1000, 2500, 5000]} fmt={fmt$} tag="data-sp" />
+        <button className="cta h" disabled={!!busy || !(per > 0) || total > S.bal} onClick={() => go(() => CH!.sponsor!(per), 's')}>{busy ? 'Sponsoring on chain…' : `Sponsor ${fmt$(per)} a day`}</button>
+        <div className={`note ${err || total > S.bal ? 'err' : ''}`}>{err || (total > S.bal ? `Needs ${fmt$(total)} up front. You have ${fmt$(S.bal)}.` : `${fmt$(total)} up front for ${daysLeft} day${daysLeft > 1 ? 's' : ''}. Unused money comes back after day 7.`)}</div>
+      </> : readOnly() ? <ConnectCTA where="sp" /> : full ? <div className="note">This launch has its 4 sponsors.</div> : null}
+  </>;
 }
 
 /* ---------- phone: the pinned bar opens the sheet ---------- */
@@ -313,8 +388,8 @@ function PhoneBar() {
     else if (st === 'paused') inner = <><button className="off" onClick={() => open()}><span className="n"><Lock />HOLD</span><span className="p">paused</span></button><button className="off" onClick={() => open()}><span className="n"><Lock />BREAK</span><span className="p">paused</span></button></>;
     else if (st === 'over') inner = <button className="n1" onClick={goNext}><span className="n">{nextLabel()}</span></button>;
     else { const mine = S.mine.filter(b => b.day === d).length; inner = mine ? <button className="off" onClick={() => open()}><span className="n">Your bets today · {mine}</span><span className="p">settles in {left(DAY - (S.t - d * DAY))}</span></button> : <div className="pstat"><span className="n">Bets closed</span><span className="p">day {d + 1} settles in {left(DAY - (S.t - d * DAY))}</span></div>; }
-  } else if (S.role === 'lp') { const liq = S.lps.reduce((a, l) => a + l.amt, 0); inner = <button className="n1" onClick={() => open()}><span className="n">{liq ? 'Your liquidity' : 'Add liquidity'}</span>{liq > 0 && <span className="p num">{fmt$(S.res.reduce((a, r) => a + (r ? r.lpMine : 0), 0))} from bets this week</span>}</button>; }
-  else inner = <button className="n1" onClick={() => open()}><span className="n">Your Hold money</span></button>;
+  } else if (S.role === 'lp') { const liq = S.lps.reduce((a, l) => a + l.amt, 0); inner = <button className="n1" onClick={() => open()}><span className="n">{CH?.pos ? 'Your liquidity' : liq ? 'Your liquidity' : 'Add liquidity'}</span>{CH?.pos ? <span className="p num">{fmt$(CH.pos.usd)} · +{fmt$(CH.pos.earned)} earned</span> : liq > 0 && <span className="p num">{fmt$(S.res.reduce((a, r) => a + (r ? r.lpMine : 0), 0))} from bets this week</span>}</button>; }
+  else inner = <button className="n1" onClick={() => open()}><span className="n">Sponsor Hold</span></button>;
   return <div className="pbar" id="pbar">{inner}</div>;
 }
 
@@ -324,7 +399,7 @@ function Info() {
   const tab = S.info, d = dayOf(S.t), o = day(d, S.t), r = readAt(sc(), S.t);
   const sum = (keys: string[]) => keys.reduce((a, k) => [a[0] + readTable[k][0], a[1] + readTable[k][1]], [0, 0]), inTen = ([b, n]: number[]) => Math.round((b / n) * 10);
   const yb = sum(['0|broke|1', '0|broke|0']), yh = sum(['0|held|1', '0|held|0']), cm = readTable['1|held|0'];
-  const ex = r && !r.out ? <>Now: Break {pc(r.p)}, so fair is <b>{fairX(r.p)}</b>. It pays <b>{quote('break', S.amt, S.t).toFixed(2)}×</b>.</> : <>Break 64% means fair is <b>1.56×</b>. If it pays 2.3×, that&apos;s a good price.</>;
+  const ex = r && !r.out ? <>Now: fair {fairX(r.p)}, Break pays <b>{quote('break', S.amt, S.t).toFixed(2)}×</b>.</> : null;
   const set = (t: 'read' | 'rules' | 'chain') => { S.info = t; emit(); };
   return (
     <div className={`dlg${tab ? ' on' : ''}`} id="info" role="dialog" aria-label="How it works">
@@ -332,26 +407,25 @@ function Info() {
         <h3>How it works</h3>
         <div className="seg" id="itab"><button aria-pressed={tab === 'read'} onClick={() => set('read')}>Read a day</button><button aria-pressed={tab === 'rules'} onClick={() => set('rules')}>Rules</button>{CH && <button aria-pressed={tab === 'chain'} onClick={() => set('chain')}>On chain</button>}</div>
         {tab === 'read' && <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {r && <div className="receipt"><div><span>Days like this that broke</span><b className="num">{r.b} of {r.n}</b></div><div><span>Why</span><b>{r.chips.filter(c => c[1]).map(c => c[0]).join(' · ') || 'Calm'}</b></div></div>}
+          {r && <div className="receipt"><div><span>Similar days that broke</span><b className="num">{r.b} of {r.n}</b></div><div><span>What makes it similar</span><b>{r.chips.filter(c => c[1]).map(c => c[0]).join(' · ') || 'Calm'}</b></div></div>}
           <ol className="steps">
-            <li><span><b>Big days come in runs.</b> When yesterday broke, today broke {inTen(yb)} in 10 times. When it held, {Math.max(1, inTen(yh))} in 10.</span></li>
-            <li><span><b>Watch the first hours.</b> Swinging, or past halfway to an edge, means far more breaks. Calm by noon after a calm day: <b>{cm[0]} of {cm[1]}</b> broke.</span></li>
-            <li><span><b>Bet when it pays more than it&apos;s worth.</b> Fair payout = 1 ÷ the chance. {ex} Payouts move as others bet until 18:00, so look for a big gap.</span></li>
+            <li><span><b>Runs:</b> after a broken day, {inTen(yb)} in 10 break. After a calm one, {Math.max(1, inTen(yh))} in 10.</span></li>
+            <li><span><b>Early swings</b> or a price past halfway to an edge mean more breaks.</span></li>
+            <li><span><b>Good bet:</b> it pays more than 1 ÷ the chance. {ex}</span></li>
           </ol>
-          <p className="src">From 252 days of 36 real Base launches that lasted a week. Small sample, survivors only: a guide, not a promise.</p>
+          <p className="src">From 252 days of 36 real Base launches. A guide, not a promise.</p>
         </div>}
-        {tab === 'rules' && <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {tab === 'rules' && <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <ol className="steps">
-            <li><span>At midnight the pool sets today&apos;s band: <b>{pct(o.lo)} to {pct(o.hi)}</b>. It&apos;s how far the price can move before LPs fall behind just holding, from yesterday&apos;s fees.</span></li>
-            <li><span>Bet Hold or Break until <b>18:00</b>. Bets pause while the price is outside the band.</span></li>
-            <li><span>The average price from <b>18:00 to 24:00</b> decides the day.</span></li>
-            <li><span>The losing side pays <b>70%</b> to the winners and <b>30%</b> to the pool&apos;s LPs.</span></li>
+            <li><span>Today&apos;s band: <b>{pct(o.lo)} to {pct(o.hi)}</b>, set at midnight from yesterday&apos;s fees.</span></li>
+            <li><span>Bet until <b>18:00</b>. Paused while the price is outside.</span></li>
+            <li><span>The average price <b>18:00–24:00</b> decides.</span></li>
+            <li><span>Losers pay <b>70%</b> to winners, <b>30%</b> to LPs.</span></li>
           </ol>
-          <div><div className="split"><i style={{ flex: 7, background: 'var(--text)' }} /><i style={{ flex: 3, background: 'var(--muted)' }} /></div><div className="splitk" style={{ marginTop: 6 }}><span>Winners 70%</span><span>LPs 30%</span></div></div>
           <div className="receipt"><div><span>Hold today</span><b className="num">{fmt$(o.P.H)}</b></div><div><span>Break today</span><b className="num">{fmt$(o.P.B)} <span style={{ color: 'var(--muted)', fontWeight: 400 }}>· cap ${BREAK_CAP / 1000}k</span></b></div></div>
         </div>}
         {tab === 'chain' && CH && <div id="ip-chain" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <p className="src" style={{ margin: 0 }}>Every number on this page is read from these contracts on {CH.label}. Your bets and liquidity are real transactions from <b>{short(CH.you)}</b>; after each day the page claims your winnings for you.</p>
+          <p className="src" style={{ margin: 0 }}>Every number here is read from these contracts. Your winnings are claimed for you after each day.</p>
           <div className="receipt">{([['Hook', CH.info.hook], ['Market', CH.info.market], ['Pool', CH.info.pool]] as const).map(([l, a]) => <div key={l}><span>{l}</span><b className="num">{short(a)}</b></div>)}<div><span>Block</span><b className="num">{CH.block.toLocaleString('en-US')}</b></div></div>
           {CH.txs.length > 0 && <div className="receipt">{CH.txs.map(x => <div key={x.hash}><span>{x.what}</span><b className="num">{x.ok ? 'block ' + x.block.toLocaleString('en-US') : 'reverted'}</b></div>)}</div>}
         </div>}
@@ -408,7 +482,7 @@ export default function App() {
         if (!CH && remote) setTimeout(() => toast("Can't reach the game server. Showing a replay of a real launch week.", 'var(--text)'), 400);
       }
       if (!CH && QP.get('sc') && SC[QP.get('sc')!]) S.sc = QP.get('sc')!;
-      if (CH) { restart(CH.t); S.playing = CH.playing; }
+      if (CH) { restart(CH.t); S.playing = CH.playing; const sd = QP.get('side'); if (sd === 'hold' || sd === 'break') { S.side = sd; S.role = 'trader'; } } // a home card's Hold/Break
       else {
         const CASE: Record<string, string> = { awake: 'awake morning', open: 'bets open', paused: 'bets paused', final: 'final 6 hours', wild: 'wild day settles', over: 'Week over', sheet: 'awake morning' };
         const q = CASE[QP.get('case') || ''], c = q && cases().find(([l]) => l.includes(q));
@@ -434,26 +508,28 @@ export default function App() {
       <div className="wrap">
         <DemoBar />
         <Header />
+        <p className="tagline">Each day, bet whether a new token&apos;s price <b className="sideH">holds</b> inside its range or <b className="sideB">breaks</b> out. The losing side pays the people who provide its liquidity.</p>
         <div className="grid">
           <div className="main">
             <section className="card" aria-label="Today">
               {ready && <Score />}
-              <div className="chead"><span className="ro" id="ro" /><div className="seg" id="view"><button aria-pressed={S.view === 'today'} onClick={() => setView('today')}>Today</button><button aria-pressed={S.view === 'week'} onClick={() => setView('week')}>Week</button></div></div>
+              <div className="chead"><div className="ctitle"><b>{sc().ticker} price</b><span>{S.view === 'week' ? 'since launch' : "change since today's open"}{CH?.priceUSD ? <> · <b className="num">${fmtPrice(CH.priceUSD)}</b></> : null}</span></div><span className="ro" id="ro" /><div className="seg" id="view"><button aria-pressed={S.view === 'today'} onClick={() => setView('today')}>Today</button><button aria-pressed={S.view === 'week'} onClick={() => setView('week')}>Week</button></div></div>
               <div className="chartbox">{ready && <Chart roId="ro" />}</div>
+              {S.view === 'today' && <div className="legend"><span><i className="lg-h" />Hold zone: the price range LPs can live with</span><span><i className="lg-b" />Break zone</span><span><i className="lg-c" />18:00 bets close; the average after it decides</span></div>}
               {ready && <Week />}
             </section>
             <How where="ph" />
             {ready && <Feed />}
           </div>
           <div className="col">
-            <aside className="card slip desk" id="slipDesk" aria-label="Your action">{ready && <><Roles /><Slip where="desk" /></>}</aside>
+            <aside className="card slip desk" id="slipDesk" aria-label="Your action">{ready && <Slip where="desk" />}</aside>
             <How where="dk" />
           </div>
         </div>
       </div>
       {ready && <PhoneBar />}
       <div className={`scrim${S.sheet || S.info || S.result ? ' on' : ''}`} id="scrim" onClick={closeAll} />
-      <div className={`card slip sheet${S.sheet ? ' on' : ''}`} id="sheet" role="dialog" aria-label="Your action">{ready && <><Roles /><Slip where="sheet" /></>}</div>
+      <div className={`card slip sheet${S.sheet ? ' on' : ''}`} id="sheet" role="dialog" aria-label="Your action">{ready && <Slip where="sheet" />}</div>
       {ready && <Result />}
       {ready && <Info />}
       <Toasts />

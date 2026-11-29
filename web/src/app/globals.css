@@ -341,3 +341,82 @@ a.lchip:hover{border-color:var(--line2)}
 .slip .roles{align-self:stretch;display:flex}
 .slip .roles button{flex:1}
 @media (max-width:900px){.lchip.live .lx{display:none}}
+.read .src1{font-size:12px;color:var(--muted)}
+.slip .lpmode{align-self:stretch;display:flex}.slip .lpmode button{flex:1}
+.chips.fr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chips.fr button{height:36px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--muted);font:600 13px var(--f-body)}
+.chips.fr button[aria-pressed="true"]{border-color:var(--line2);background:var(--raised);color:var(--text)}
+.mut{color:var(--muted);font-weight:400}
+/* plain-language pass (29 Nov): what this is, why bets pause, what the chart shows, your winnings */
+.tagline{margin:0 0 12px;font-size:14px;line-height:1.45;color:var(--muted);max-width:720px}
+.tagline b{font-weight:600}
+.chead{align-items:center}
+.ctitle{display:flex;flex-direction:column;gap:2px;margin-right:auto;min-width:0}
+.ctitle>b{font:600 14px var(--f-head);color:var(--text)}
+.ctitle>span{font-size:12px;color:var(--muted)} .ctitle>span b{color:var(--text);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:8px 20px 0;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:10px;border-radius:3px;display:inline-block;flex:none}
+.legend .lg-h{background:var(--hold-soft);border:1px solid color-mix(in srgb,var(--hold) 45%,transparent)}
+.legend .lg-b{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--brk) 35%,transparent) 0 2px,transparent 2px 5px);border:1px dashed var(--brk)}
+.legend .lg-c{width:0;height:12px;border-left:1px dashed var(--line2);border-radius:0}
+.claimbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:12px;background:var(--hold-soft);border:1px solid color-mix(in srgb,var(--hold) 35%,transparent)}
+.claimbar span{display:flex;flex-direction:column;font-size:13px;color:var(--text)} .claimbar span b{font-size:18px}
+.claimbar small{font-size:12px;color:var(--muted)}
+.claimbar .cta{width:auto;height:40px;padding:0 20px;flex:none}
+.why-paused{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.45;color:var(--muted);padding:10px 12px;border-radius:10px;background:var(--raised)}
+.why-paused b{color:var(--text)} .why-paused .i{flex:none;margin-top:2px;width:14px;height:14px}
+@media (max-width:900px){.tagline{font-size:13px;margin:0 0 10px}.legend{padding:8px 16px 0}}
+
+/* home (design pick A, 29 Nov): the market grid */
+a.logo{color:inherit;text-decoration:none}
+.home{padding-bottom:40px}
+.hm-top{display:flex;align-items:center;gap:12px;padding:14px 0}
+.hm-top .sp{flex:1}
+.hm-hero{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;padding:10px 0 18px;border-bottom:1px solid var(--line)}
+.hm-hero h1{margin:0;font:700 30px/1.15 var(--f-head);letter-spacing:-.02em}
+.hm-hero p{margin:8px 0 0;color:var(--muted);font-size:15px;max-width:640px}
+.hm-stats{display:flex;gap:28px;flex:none}
+.hm-stats div{display:flex;flex-direction:column}
+.hm-stats b{font:700 22px/1 var(--f-head)}
+.hm-stats span{font-size:12px;color:var(--faint);margin-top:4px}
+.hm-chips{display:flex;gap:8px;padding:16px 0;overflow-x:auto;scrollbar-width:none}
+.hm-chips button{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font:600 13px var(--f-body);white-space:nowrap;flex:none}
+.hm-chips button[aria-pressed="true"]{background:var(--raised);color:var(--text);border-color:var(--line2)}
+.hm-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.hm-wait{color:var(--muted);padding:24px 0}
+.mk{position:relative;border:1px solid var(--line);background:rgba(255,255,255,.03);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;transition:border-color .15s var(--ease-out)}
+.mk:hover{border-color:var(--line2)}
+.mk-link{color:inherit;text-decoration:none}
+.mk-link::after{content:"";position:absolute;inset:0;border-radius:16px}
+.mk-r1{display:flex;align-items:center;gap:10px}
+.mk-q{flex:1;min-width:0}
+.mk-q b{display:block;font:600 16px/1.25 var(--f-head)}
+.mk-q span{font-size:12px;color:var(--faint)}
+.mk-pc{text-align:right;flex:none}
+.mk-pc b{display:block;font:700 26px/1 var(--f-head)}
+.mk-pc b.h{color:var(--hold)} .mk-pc b.b{color:var(--brk)}
+.mk-pc span{font-size:11px;color:var(--faint)}
+.mk-bar{display:flex;height:4px;gap:2px}
+.mk-bar i{border-radius:2px} .mk-bar .h{background:var(--hold)} .mk-bar .b{background:var(--brk)}
+.mk-btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mk-b{position:relative;z-index:1;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:6px;font:700 13px var(--f-body);text-decoration:none}
+.mk-b small{font-weight:600;opacity:.85}
+.mk-b.h{background:var(--hold-soft);color:var(--hold)} .mk-b.k{background:var(--brk-soft);color:var(--brk)}
+.mk-b.h:hover{background:color-mix(in srgb,var(--hold) 24%,transparent)} .mk-b.k:hover{background:color-mix(in srgb,var(--brk) 26%,transparent)}
+.mk-b.off{background:var(--raised);color:var(--faint);font-weight:600;font-size:12px;padding:0 10px;text-align:center}
+.mk-b.wide{grid-column:1 / -1}
+.mk-foot{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--faint)}
+.mk-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.mk-days i{height:20px;border-radius:5px;border:1px dashed var(--line)}
+.mk-days i.held{border:1px solid var(--line2);background:var(--raised)} .mk-days i.broke{border:0;background:var(--brk)}
+.hm-how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:28px;padding-top:18px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.hm-how b{color:var(--text)}
+@media (max-width:900px){
+  .hm-hero{flex-direction:column;align-items:flex-start;gap:14px;padding-top:4px}
+  .hm-hero h1{font-size:22px} .hm-hero p{font-size:13px}
+  .hm-stats{gap:20px} .hm-stats b{font-size:18px}
+  .hm-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+  .mk{padding:12px;gap:10px} .mk-pc b{font-size:22px}
+  .hm-how{grid-template-columns:minmax(0,1fr);gap:8px}
+}
