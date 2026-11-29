@@ -20,7 +20,7 @@ export const NAMES = ['team', 'kai.eth', 'mira', 'degenjoe', 'lena.base', 'tomo'
 // FORK=<rpc url> runs everything against a local anvil fork of Unichain Sepolia (backend/fork.sh) instead of the real chain
 const FORK = process.env.FORK;
 export const NETWORK = FORK
-  ? { name: 'Unichain Sepolia (local fork)', chainId: 1301, publicRpc: FORK, explorer: 'https://unichain-sepolia.blockscout.com',
+  ? { name: 'Unichain Sepolia (local fork)', chainId: Number(process.env.FORK_CHAIN_ID || 31337), publicRpc: FORK, explorer: null,
       deployments: ROOT + 'contracts/deployments/unichain-sepolia.fork.json', fork: true }
   : { name: 'Unichain Sepolia', chainId: 1301, publicRpc: 'https://sepolia.unichain.org', explorer: 'https://unichain-sepolia.blockscout.com',
       deployments: ROOT + 'contracts/deployments/unichain-sepolia.json', fork: false };
@@ -93,18 +93,41 @@ export function makeSender({ pub, wallet, onTx = () => {} }) {
   };
 }
 
-export async function createKeeper({ which = process.env.KEEPER_PATH || 'pump', log = (l) => console.log(`${new Date().toISOString().slice(11, 19)} ${l}`) } = {}) {
+/** The deployments JSON, and the launches in it: { pump: {...}, close: {...}, calm: {...} } (one entry for an older deploy). */
+export function readDeployments() {
+  const all = JSON.parse(fs.readFileSync(NETWORK.deployments));
+  const launches = all.launches || { pump: { ticker: 'PANGEA', launch: all.launch, poolId: all.poolId, currency0: all.currency0, currency1: all.currency1, launchIsCurrency0: all.launchIsCurrency0, start: all.start } };
+  return { all, launches };
+}
+/** One launch's view of the deployments: the shared contracts plus that launch's token and pool (the same fields as before). */
+export function launchDeployment(which) {
+  const { all, launches } = readDeployments();
+  if (!launches[which]) throw new Error(`no launch "${which}" in ${NETWORK.deployments}; it has ${Object.keys(launches).join(', ')}`);
+  const { ticker, ...l } = launches[which];
+  const { launches: _, ...shared } = all;
+  return { ...shared, ...l };
+}
+
+/// One keeper per launch. Several keepers can share one set of clients and one sender (pass `shared`), so the keeper
+/// and bot wallets keep a single nonce queue each across all the launches.
+export async function createKeeper({ which = process.env.KEEPER_PATH || 'pump', shared = null, log: baseLog = (l) => console.log(`${new Date().toISOString().slice(11, 19)} ${l}`) } = {}) {
   if (!process.env.KEEPER_KEY) throw new Error('KEEPER_KEY is not set (backend/.env)');
-  const dep = JSON.parse(fs.readFileSync(NETWORK.deployments));
+  const dep = launchDeployment(which);
   const path = JSON.parse(fs.readFileSync(ROOT + 'design/launch-paths.json'))[which];
   if (!path) throw new Error(`no path "${which}"; use pump, close or calm`);
   const READ = JSON.parse(fs.readFileSync(ROOT + 'backtest/read_table.json'));
-  const { pub, wallet } = clients();
-  if ((await pub.getChainId()) !== NETWORK.chainId) throw new Error('RPC_URL is not Unichain Sepolia');
+  const { pub, wallet } = shared || clients();
+  if ((await pub.getChainId()) !== NETWORK.chainId) throw new Error(`RPC_URL is not ${NETWORK.name} (chain ${NETWORK.chainId})`);
+  const log = (l) => baseLog(`[${path.ticker}] ${l}`);
 
   const status = { network: NETWORK.name, chainId: NETWORK.chainId, which, ticker: path.ticker, poolId: dep.poolId, start: dep.start, dayLength: dep.dayLength,
     day: 0, hour: 0, step: -1, done: false, bets: 0, paused: 0, settled: [], lastSettle: null, lastTx: null, errors: 0, lastError: null, lastLoop: 0, keeperEth: null };
-  const send = makeSender({ pub, wallet, onTx: (t) => (status.lastTx = { ...t, at: Date.now() }) });
+  const baseSend = shared?.send || makeSender({ pub, wallet });
+  const send = async (account, to, abiX, fn, ...rest) => {
+    const rc = await baseSend(account, to, abiX, fn, ...rest);
+    status.lastTx = { hash: rc.transactionHash, what: fn || 'transfer', from: account.address, at: Date.now() };
+    return rc;
+  };
   const fail = (what, e) => { status.errors++; status.lastError = { what, error: why(e), at: Date.now() }; log(`! ${what}: ${why(e)}`); };
 
   const keeper = privateKeyToAccount(process.env.KEEPER_KEY);
@@ -325,17 +348,27 @@ export async function createKeeper({ which = process.env.KEEPER_PATH || 'pump', 
   };
 
   return {
-    run, stop: () => { running = false; }, status: health, dep, path, pid, start, HOUR, tick0, sign, sqrt0, usdcIs0, which, keeper, send, pub,
+    run, stop: () => { running = false; }, status: health, dep, path, pid, start, HOUR, tick0, sign, sqrt0, usdcIs0, which, keeper, send: baseSend, pub,
     stateSlot: toHex(stateSlot, { size: 32 }),
     names: Object.fromEntries([[keeper.address.toLowerCase(), 'team'], ...bots.map((b) => [b.account.address.toLowerCase(), b.name])]),
   };
 }
 
-// run on its own: node keeper.mjs [pump|close|calm]
+/** A keeper for every launch in the deployments (or just `only`), sharing one set of clients and nonce queues. */
+export async function createKeepers({ only = null, log } = {}) {
+  const ORDER = ['pump', 'close', 'calm'], all = Object.keys(readDeployments().launches); // forge writes them sorted by name
+  const names = only ? [only] : [...ORDER.filter((w) => all.includes(w)), ...all.filter((w) => !ORDER.includes(w))];
+  const c = clients(), shared = { ...c, send: makeSender(c) };
+  const ks = [];
+  for (const which of names) ks.push(await createKeeper({ which, shared, ...(log ? { log } : {}) }));
+  return ks;
+}
+
+// run on its own: node keeper.mjs [pump|close|calm]   (no argument: every launch in the deployments)
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const k = await createKeeper({ which: process.argv[2] || process.env.KEEPER_PATH || 'pump' });
-  process.on('SIGINT', () => { k.stop(); process.exit(0); });
-  setInterval(() => { const s = k.status(); console.log(`  [status] day ${s.day + 1} hour ${s.hour.toFixed(1)} step ${s.step} bets ${s.bets} errors ${s.errors} eth ${s.keeperEth} ${s.healthy ? 'healthy' : 'UNHEALTHY'}`); }, 60_000).unref();
-  await k.run();
+  const ks = await createKeepers({ only: process.argv[2] || process.env.KEEPER_PATH || null });
+  process.on('SIGINT', () => { ks.forEach((k) => k.stop()); process.exit(0); });
+  setInterval(() => { for (const k of ks) { const s = k.status(); console.log(`  [status ${s.ticker}] day ${s.day + 1} hour ${s.hour.toFixed(1)} step ${s.step} bets ${s.bets} errors ${s.errors} eth ${s.keeperEth} ${s.healthy ? 'healthy' : 'UNHEALTHY'}`); } }, 60_000).unref();
+  await Promise.all(ks.map((k) => k.run()));
   process.exit(0);
 }

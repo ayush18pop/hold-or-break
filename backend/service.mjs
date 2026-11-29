@@ -1,14 +1,15 @@
 // The live service for Unichain Sepolia: runs the keeper in-process and serves the web app.
-//   GET  /config   what the page needs: addresses, pool, clock, path, names, rpc, explorer, faucet
-//   GET  /status   the keeper's state: day, last settle, last tx, healthy or not
-//   POST /faucet   {address}: $1,000 test USDC, 100k PANGEA (adding liquidity needs both) and a little ETH for gas
+//   GET  /config[?launch=pump|close|calm]   what the page needs for one launch: addresses, pool, clock, path, names, rpc,
+//                                          explorer, faucet, and `launches` (every launch on this deploy)
+//   GET  /status   the keepers' state: day, last settle, last tx, healthy or not (top level: the first launch; `launches`: all)
+//   POST /faucet   {address}: $1,000 test USDC, 100k of every launch token (adding liquidity needs both) and a little ETH
 //   POST /rpc      a read-only JSON-RPC proxy, CORS-open
-// Usage: node service.mjs [pump|close|calm]   Env (backend/.env): see .env.example
+// Usage: node service.mjs [pump|close|calm]   (no argument: a keeper for every launch)   Env (backend/.env): see .env.example
 import http from 'node:http';
 import fs from 'node:fs';
 import { isAddress, getAddress, parseEther, formatEther } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { createKeeper, NETWORK, ABI } from './keeper.mjs';
+import { createKeepers, NETWORK, ABI } from './keeper.mjs';
 
 const PORT = Number(process.env.PORT || 8787), HOST = process.env.HOST || '0.0.0.0';
 const ORIGINS = (process.env.ALLOWED_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000').split(',').map((s) => s.trim()).filter(Boolean);
@@ -18,8 +19,8 @@ const FAUCET = { usdc: 1_000n * 10n ** 6n, launch: 100_000n * 10n ** 18n, eth: p
 const LIMIT = NETWORK.fork ? { perAddressMs: 0, perIpPerDay: Infinity } : { perAddressMs: 12 * 3600_000, perIpPerDay: Number(process.env.FAUCET_PER_IP || 5) };
 const STATE_FILE = new URL(NETWORK.fork ? '.faucet-state.fork.json' : '.faucet-state.json', import.meta.url).pathname;
 
-const which = process.argv[2] || process.env.KEEPER_PATH || 'pump';
-const k = await createKeeper({ which });
+const ks = await createKeepers({ only: process.argv[2] || process.env.KEEPER_PATH || null });
+const k = ks[0], byWhich = Object.fromEntries(ks.map((x) => [x.which, x]));
 const { dep, pub, send } = k;
 const faucetAcct = process.env.FAUCET_KEY ? privateKeyToAccount(process.env.FAUCET_KEY) : k.keeper;
 
@@ -30,11 +31,19 @@ async function topUpFaucet() {
   if (bal < parseEther('0.005')) await send(k.keeper, faucetAcct.address, null, null, [], { value: parseEther('0.02') });
 }
 
-const config = (base) => ({
-  which: k.which, ticker: k.path.ticker, poolId: k.pid, dep, start: k.start, hour: k.HOUR, tick0: k.tick0, sign: k.sign,
-  names: k.names, team: k.keeper.address, sqrt0: String(k.sqrt0), usdcIs0: k.usdcIs0, stateSlot: k.stateSlot, path: k.path,
-  rpc: `${base}/rpc`, chainId: NETWORK.chainId, network: NETWORK.name, publicRpc: NETWORK.publicRpc, explorer: NETWORK.explorer, faucet: `${base}/faucet`,
-});
+const launches = ks.map((x) => ({ which: x.which, ticker: x.path.ticker, poolId: x.pid, start: x.start, launch: x.dep.launch }));
+const config = (base, which) => {
+  const x = byWhich[which] || k;
+  return {
+    which: x.which, ticker: x.path.ticker, poolId: x.pid, dep: x.dep, start: x.start, hour: x.HOUR, tick0: x.tick0, sign: x.sign,
+    names: x.names, team: x.keeper.address, sqrt0: String(x.sqrt0), usdcIs0: x.usdcIs0, stateSlot: x.stateSlot, path: x.path, launches,
+    rpc: `${base}/rpc`, chainId: NETWORK.chainId, network: NETWORK.name, publicRpc: NETWORK.publicRpc, explorer: NETWORK.explorer, faucet: `${base}/faucet`,
+  };
+};
+const status = () => {
+  const all = Object.fromEntries(ks.map((x) => [x.which, x.status()]));
+  return { ...all[k.which], launches: all, healthy: Object.values(all).every((s) => s.healthy) };
+};
 
 // rate limits, kept across restarts
 let lim = { addr: {}, ip: {} };
@@ -54,15 +63,17 @@ async function faucet(address, ip) {
   try {
     // the tokens' public mint is capped at exactly these amounts, so the faucet wallet needs no token balance
     const usdc = await send(faucetAcct, dep.usdc, ABI.ERC20, 'mint', [a, FAUCET.usdc], { estimate: true });
-    const launch = await send(faucetAcct, dep.launch, ABI.ERC20, 'mint', [a, FAUCET.launch]);
+    const tokens = {};
+    for (const x of ks) tokens[x.path.ticker] = (await send(faucetAcct, x.dep.launch, ABI.ERC20, 'mint', [a, FAUCET.launch], { estimate: true })).transactionHash;
+    const launch = { transactionHash: tokens[k.path.ticker] };
     let eth = null;
     if ((await pub.getBalance({ address: a })) < FAUCET.ethBelow) eth = await send(faucetAcct, a, null, null, [], { value: FAUCET.eth });
     lim.addr[a.toLowerCase()] = now;
     lim.ip[ip] = [...hits, now];
     saveLim();
     topUpFaucet().catch(() => {});
-    return [200, { ok: true, address: a, usdc: '1000', launch: '100000', eth: eth ? formatEther(FAUCET.eth) : '0',
-      txs: { usdc: usdc.transactionHash, launch: launch.transactionHash, eth: eth?.transactionHash ?? null } }];
+    return [200, { ok: true, address: a, usdc: '1000', launch: '100000', tokens: Object.keys(tokens), eth: eth ? formatEther(FAUCET.eth) : '0',
+      txs: { usdc: usdc.transactionHash, launch: launch.transactionHash, eth: eth?.transactionHash ?? null, tokens } }];
   } catch (e) {
     return [502, { ok: false, error: e.shortMessage || e.message }];
   } finally { inFlight.delete(a); }
@@ -99,12 +110,12 @@ const baseUrl = (req) => process.env.PUBLIC_URL?.replace(/\/$/, '') || `${req.he
 const clientIp = (req) => (process.env.TRUST_PROXY ? String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() : '') || req.socket.remoteAddress || '?';
 
 http.createServer(async (req, res) => {
-  const url = (req.url || '/').split('?')[0];
+  const [url, qs] = (req.url || '/').split('?');
   cors(req, res, url === '/rpc');
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   try {
-    if (url === '/config' && req.method === 'GET') return reply(res, 200, config(baseUrl(req)));
-    if (url === '/status' && req.method === 'GET') return reply(res, 200, k.status());
+    if (url === '/config' && req.method === 'GET') return reply(res, 200, config(baseUrl(req), new URLSearchParams(qs || '').get('launch')));
+    if (url === '/status' && req.method === 'GET') return reply(res, 200, status());
     if (url === '/faucet' && req.method === 'POST') {
       const o = JSON.parse((await body(req)) || '{}');
       const [code, out] = await faucet(String(o.address || ''), clientIp(req));
@@ -117,5 +128,6 @@ http.createServer(async (req, res) => {
 }).listen(PORT, HOST, () => console.log(`Service on http://${HOST}:${PORT}  (allowed origins: ${ORIGINS.join(', ')}; faucet wallet ${faucetAcct.address})`));
 
 topUpFaucet().catch((e) => console.log('faucet top-up:', e.shortMessage || e.message));
-if (process.env.KEEPER !== '0') k.run().catch((e) => console.error('keeper stopped:', e));
-process.on('SIGINT', () => { k.stop(); process.exit(0); });
+if (process.env.KEEPER !== '0') for (const x of ks) x.run().catch((e) => console.error(`keeper ${x.which} stopped:`, e));
+process.on('SIGINT', () => { ks.forEach((x) => x.stop()); process.exit(0); });
+process.on('SIGTERM', () => { ks.forEach((x) => x.stop()); process.exit(0); });

@@ -17,12 +17,26 @@ npm run week     # node replay.mjs pump: one whole week as fast as it goes, then
 - **`driver.mjs`** is the replay engine: it warps the clock, settles each day, moves the price, tops up fees and places crowd bets.
 - **`replay.mjs`** runs `npm run week`. Point it at another anvil with `RPC_URL`.
 
+## The whole product, locally (a fork of Unichain Sepolia)
+
+```sh
+npm run fork            # ./fork.sh: anvil fork on :8545, a fresh deploy of three launches, the keepers and the service on :8787
+```
+
+- **The chain** is an anvil fork of Unichain Sepolia, so the pools run on Uniswap's real v4 PoolManager. It uses chain id **31337**, so a wallet never confuses it with the real Unichain Sepolia, and 0.25 s blocks.
+- **Three launches** play at once, each its own token and pool on the same hook and market: PANGEA (`pump`), AXIS (`close`) and vAPI (`calm`). A day is 10 minutes (`DAY_SECONDS`), so a week takes 70 minutes from the start of `fork.sh`.
+- **Keys:** only anvil's public dev accounts. #0 is the team and keeper, #1–#6 the crowd bots, #7 the faucet. Nothing is read from `.env`.
+- **The faucet** has no limits on the fork and sends 1 ETH.
+- Restarting `fork.sh` starts a fresh chain and a fresh week. The web app then needs a reload, and MetaMask may need its activity cleared (Settings → Advanced) because the nonces start over.
+
+Then the web app: see `web/README.md`.
+
 ## Live on Unichain Sepolia
 
 ```sh
 cp .env.example .env    # KEEPER_KEY (the contracts' deployer), BOT_KEYS (6, comma-separated), FAUCET_KEY; never commit .env
-npm run live            # node service.mjs [pump|close|calm]: the keeper plus the HTTP service on :8787
-npm run keeper          # node keeper.mjs [path]: the keeper alone, without HTTP
+npm run live            # node service.mjs [pump|close|calm]: a keeper per launch plus the HTTP service on :8787
+npm run keeper          # node keeper.mjs [pump|close|calm]: the keepers alone, without HTTP
 node week-report.mjs    # what happened this week, from the chain's logs: bets, settles, claims, LP donations, swaps
 ```
 
@@ -42,15 +56,15 @@ It handles a real chain:
 - retries with the nonce re-read from the chain;
 - a restart picks the week up from chain state: the day, the settled rounds and the day's fee snapshot. If it falls behind, it jumps to the current quarter-hour.
 
-Run only one keeper per deploy.
+There is one keeper per launch, all in one process, sharing one nonce queue per wallet. Run only one such process per deploy.
 
 **The service** (`service.mjs`):
 
 | Endpoint | What it does |
 |---|---|
-| `GET /config` | Everything the page needs: `dep` (the deployments JSON), `poolId`, `start`, `hour`, `tick0`, `sign`, `sqrt0`, `usdcIs0`, `stateSlot`, `team`, `names` (address → bettor name), `path`, `which`, `ticker`, plus `rpc` (this service's `/rpc`), `chainId` 1301, `network`, `publicRpc`, `explorer` and `faucet` (this service's `/faucet`). It is `/chain/config` without `you` and `myPosSlot`. |
-| `GET /status` | The keeper: `day`, `hour`, `step`, `settled[]`, `lastSettle`, `lastTx`, `bets`, `paused`, `errors`, `lastError`, `keeperEth`, `done`, `healthy`. |
-| `POST /faucet {address}` | Sends $1,000 test USDC, 100k PANGEA, and 0.001 ETH if the address has under 0.0005. Each address can claim once per 12 h, and each IP 5 times a day (`TRUST_PROXY=1` behind a proxy). The faucet signs from its own wallet, which the keeper tops up. |
+| `GET /config?launch=pump\|close\|calm` | Everything the page needs for one launch (default: the first), plus `launches` (`which`, `ticker`, `poolId`, `start` and `launch` of every launch on the deploy): `dep` (the deployments JSON), `poolId`, `start`, `hour`, `tick0`, `sign`, `sqrt0`, `usdcIs0`, `stateSlot`, `team`, `names` (address → bettor name), `path`, `which`, `ticker`, plus `rpc` (this service's `/rpc`), `chainId` 1301, `network`, `publicRpc`, `explorer` and `faucet` (this service's `/faucet`). It is `/chain/config` without `you` and `myPosSlot`. |
+| `GET /status` | The keepers. The top level is the first launch's; `launches` has each one by name, and `healthy` is true when all are. Each has `day`, `hour`, `step`, `settled[]`, `lastSettle`, `lastTx`, `bets`, `paused`, `errors`, `lastError`, `keeperEth`, `done`, `healthy`. |
+| `POST /faucet {address}` | Sends $1,000 test USDC, 100k of every launch token, and 0.001 ETH if the address has under 0.0005 (1 ETH and no limits on the fork). Each address can claim once per 12 h, and each IP 5 times a day (`TRUST_PROXY=1` behind a proxy). The faucet signs from its own wallet, which the keeper tops up. |
 | `POST /rpc` | A read-only JSON-RPC proxy to `RPC_URL`, open to any origin. Writes go through the visitor's wallet. |
 
 CORS for `/config`, `/status` and `/faucet` is limited to `ALLOWED_ORIGINS`. Set `PUBLIC_URL` to the address the web app uses to reach the service, so `/config` hands out the right `rpc` and `faucet` URLs.
