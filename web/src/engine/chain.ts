@@ -10,13 +10,15 @@ import { S, SC, CH, setChain, setPoolLiq, sc, marks, settleDay, toast, emit, fmt
 export type ChainConfig = {
   which: string; ticker: string; poolId: string; start: number; hour: number; tick0: number; sign: number; names: Record<string, string>;
   you: string; team: string; sqrt0: string; usdcIs0: boolean; stateSlot: string; myPosSlot?: string; path?: number[];
-  dep: { poolManager: string; hook: string; market: string; usdc: string; lpRouter: string; swapRouter: string; currency0: string; currency1: string; launch?: string };
+  dep: { poolManager: string; hook: string; market: string; usdc: string; lpRouter: string; swapRouter: string; currency0: string; currency1: string; launch?: string; block?: number };
   /** where reads go; default the same-origin /rpc proxy */ rpc?: string;
   /** network label and id for the wallet */ network?: string; chainId?: number;
   /** true on the local demo: "you" is an unlocked anvil account */ unlocked?: boolean;
   /** the demo server can pause and speed up the replay */ drivable?: boolean;
   /** public chain: where to send a visitor for test USDC (backend /faucet), and the wallet's network details */
-  faucet?: string; publicRpc?: string; explorer?: string;
+  faucet?: string; publicRpc?: string; explorer?: string | null;
+  /** every launch on this deploy; the page shows one at a time (?launch=which) */
+  launches?: { which: string; ticker: string; poolId: string; start: number }[];
 };
 export const ZERO = '0x0000000000000000000000000000000000000000';
 
@@ -67,7 +69,7 @@ export async function chainStart(cfg: ChainConfig) {
   const ratio = (sqrtX96: bigint | number) => (Number(sqrtX96) / Q96 / sp0) ** (2 * sgn); // launch price now ÷ at launch
 
   const q: number[] = [], days: (Day | undefined)[] = [], bets: Bet[] = [], teamSeen: boolean[] = [];
-  let ts = start, seen = 0, spotR = 1, spotSqrt = sp0, spotTick = 0, clk: { tLast: number; cum: bigint } | null = null, poolL = 0n, pendingAmt: number | null = null, marksAt = -1;
+  let ts = start, seen = Math.max(0, Number(dep.block || 1) - 1), spotR = 1, spotSqrt = sp0, spotTick = 0, clk: { tLast: number; cum: bigint } | null = null, poolL = 0n, pendingAmt: number | null = null, marksAt = -1;
   const C: ChainView & { poll: () => Promise<void> } = {
     t: 0, inside: true, days: days as any, settled: [], claimable: [], placing: false, err: '', errKey: '', lpBusy: false, playing: !cfg.drivable, live: false, fails: 0, block: 0,
     label: cfg.network || 'local chain', drivable: !!cfg.drivable, you: cfg.you, txs: [], info: { hook: dep.hook, market: dep.market, pool: pid },
@@ -109,10 +111,11 @@ export async function chainStart(cfg: ChainConfig) {
       const amt = S.lpAmt, raw = amt * 1e6, L = BigInt(Math.floor(cfg.usdcIs0 ? (raw * spotSqrt) / 2 : raw / (2 * spotSqrt)));
       // the test router owns every position, so "you" use your address as the salt: your own position
       const data = enc(SEL.modLiq, dep.currency0, dep.currency1, 3000, 60, dep.hook, -887220, 887220, L, cfg.you, 0x140, 0);
+      pendingAmt = amt; // set before sending: a background poll may see the new position before tx() returns
       const err = (await allow(dep.currency0, dep.lpRouter, MAX)) || (await allow(dep.currency1, dep.lpRouter, MAX)) || (await tx(dep.lpRouter, data, `Add ${fmt$(amt)} liquidity`));
       C.lpBusy = false;
-      if (err) { toast(err.replace('Not placed', 'Not added'), 'var(--text)'); return; }
-      pendingAmt = amt; await C.poll(); await C.poll();
+      if (err) { pendingAmt = null; toast(err.replace('Not placed', 'Not added'), 'var(--text)'); return; }
+      await C.poll(); await C.poll();
       toast(`Added <b>${fmt$(amt)}</b>. It earns from bets at midnight.`, 'var(--text)'); if (S.sheet) setTimeout(() => { S.sheet = false; emit(); }, 500);
     },
     drive: async o => {
@@ -153,12 +156,14 @@ export async function chainStart(cfg: ChainConfig) {
     return (busy = (async () => {
       try {
         const [bn] = await rpc([['eth_blockNumber', []]]); const n = parseInt(bn.result, 16), tag = '0x' + n.toString(16), from = '0x' + (seen + 1).toString(16);
+        // logs from the deploy block on, at most 5,000 blocks a read (public RPCs refuse wider ranges): a late visitor catches up over a few polls
+        const upTo = Math.min(n, seen + 5000), toTag = '0x' + upTo.toString(16);
         const need: number[] = []; for (let d = 0; d < 7; d++) if (!days[d] || !days[d]!.hasEnd) need.push(d); // all unfinished days: a reload late in the week needs them all
         const r = await rpc([
           ['eth_getBlockByNumber', [tag, false]], call(dep.hook, enc(SEL.clocks, pid), tag), call(dep.hook, enc(SEL.spot, pid), tag), call(dep.hook, enc(SEL.isInside, pid), tag),
           call(dep.usdc, enc(SEL.balanceOf, cfg.you), tag), ['eth_getStorageAt', [dep.poolManager, '0x' + (BigInt(cfg.stateSlot) + 3n).toString(16), tag]], ['eth_getStorageAt', [dep.poolManager, myPosSlot, tag]],
           ...(n > seen
-            ? ([['eth_getLogs', [{ address: dep.poolManager, topics: [TOPIC.swap, pid], fromBlock: from, toBlock: tag }]], ['eth_getLogs', [{ address: dep.market, topics: [[TOPIC.bet, TOPIC.settled], pid], fromBlock: from, toBlock: tag }]]] as [string, unknown[]][])
+            ? ([['eth_getLogs', [{ address: dep.poolManager, topics: [TOPIC.swap, pid], fromBlock: from, toBlock: toTag }]], ['eth_getLogs', [{ address: dep.market, topics: [[TOPIC.bet, TOPIC.settled], pid], fromBlock: from, toBlock: toTag }]]] as [string, unknown[]][])
             : ([['eth_chainId', []], ['eth_chainId', []]] as [string, unknown[]][])), // no new blocks (paused): no log range
           ...need.map(d => call(dep.hook, enc(SEL.getDay, pid, d), tag)),
         ]);
@@ -186,7 +191,7 @@ export async function chainStart(cfg: ChainConfig) {
             bets.push({ t: Math.max(d * DAY, lt), day: d, side: dat[0] === 1n ? 'break' : 'hold', amt: Number(dat[1]) / 1e6, who: who === you ? 'you' : names[who] || short(who), mine: who === you, team: isTeam });
           } else { const d = Number(BigInt(l.topics[2])); C.settled[d] = { broke: dat[0] === 1n, avgTick: Number(i256(dat[1])), hold: Number(dat[2]) / 1e6, brk: Number(dat[3]) / 1e6, toLPs: Number(dat[4]) / 1e6 }; newSettled.push(d); }
         }
-        seen = n; C.t = Math.max(0, Math.min(H_END, (ts - start) / HR));
+        seen = upTo; C.t = Math.max(0, Math.min(H_END, (ts - start) / HR));
         // the feed, your bets and the drawn price, through the page's own structures
         const s = sc(); s.ev = bets.filter(b => !b.mine && !b.team).map(b => ({ t: b.t, kind: 'bet' as const, day: b.day, side: b.side, amt: b.amt, who: b.who })).sort((a, b) => a.t - b.t);
         S.mine = bets.filter(b => b.mine).map(b => ({ t: b.t, day: b.day, side: b.side, amt: b.amt })).sort((a, b) => b.t - a.t);

@@ -331,3 +331,13 @@ html[data-look=D] .iso{position:fixed;inset:-12%;z-index:-1;pointer-events:none;
 /* wallet on a public chain */
 .wallet.connect{font:700 13px var(--f-body);color:var(--page);background:var(--text);border:0;cursor:pointer;padding:0 16px}
 .wallet .fau{margin-left:8px;font:600 12px var(--f-body);color:var(--text);background:var(--raised);border:1px solid var(--line2);border-radius:999px;padding:4px 10px;cursor:pointer}
+
+/* production header: the Live chip (on chain) and the action card's tabs */
+.lchip.live{cursor:pointer;gap:6px;color:var(--muted);font-size:12px}
+.lchip.live .ld{width:7px;height:7px;border-radius:50%;background:var(--hold);box-shadow:0 0 0 3px color-mix(in srgb,var(--hold) 22%,transparent)}
+.lchip.live .ld.off{background:var(--faint);box-shadow:none}
+a.lchip{color:inherit;text-decoration:none}
+a.lchip:hover{border-color:var(--line2)}
+.slip .roles{align-self:stretch;display:flex}
+.slip .roles button{flex:1}
+@media (max-width:900px){.lchip.live .lx{display:none}}

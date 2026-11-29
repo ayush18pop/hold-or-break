@@ -17,34 +17,27 @@ const Check = () => <svg className="i" viewBox="0 0 24 24" fill="none" stroke="c
 const sideName = (s: Side) => (s === 'hold' ? 'Hold' : 'Break');
 const sideCls = (s: Side) => (s === 'hold' ? 'sideH' : 'sideB');
 
-/* ---------- the demo bar: replay controls (offline) or the Live chip (on chain) ---------- */
+/* ---------- the replay bar: the offline replay's controls, and play/speed for the local time-warp demo (npm run demo).
+   A public chain (or the local fork) has none: the clock is the chain's. ---------- */
 function DemoBar() {
   useGame();
-  const jumps = CH ? [] : cases();
+  if (CH && !CH.drivable) return null;
   return (
-    <div className="demo" aria-label="Demo controls">
-      {CH ? (
-        <button className="tagp live" id="tagp" aria-label="On chain" onClick={() => { S.info = 'chain'; emit(); }}>
-          <span className="ld" /><span id="livet">{CH.fails >= 3 ? 'Offline · retrying' : 'Live'}</span><span className="lx"> · {CH.label} · block {CH.block.toLocaleString('en-US')}</span>
-        </button>
-      ) : <span className="tagp" id="tagp">Replay</span>}
-      <span className="lab">View as</span>
-      <div className="seg" id="role">
-        {(['trader', 'lp', 'team'] as Role[]).map(r => <button key={r} data-v={r} aria-pressed={S.role === r} onClick={() => { S.role = r; emit(); }}>{r === 'trader' ? 'Trader' : r === 'lp' ? 'LP' : 'Team'}</button>)}
-      </div>
+    <div className="demo" aria-label="Replay controls">
+      <span className="tagp" id="tagp">{CH ? 'Local demo' : 'Replay'}</span>
       <span className="sp" />
       {!CH && (
         <select id="jump" aria-label="Jump to a moment" value="" onChange={e => { if (e.target.value === '') return; const v = +e.target.value; restart(v, true); if (v < H_END) { S.playing = false; emit(); } resetChartScale(); }}>
           <option value="">Jump to…</option>
-          {jumps.map(([l, t]) => <option key={l} value={t}>{l}</option>)}
+          {cases().map(([l, t]) => <option key={l} value={t}>{l}</option>)}
         </select>
       )}
-      {(!CH || CH.drivable) && <><button className="ctl" id="play" aria-label={S.playing ? 'Pause' : 'Play'} onClick={() => setPlaying(!S.playing)}>
+      <button className="ctl" id="play" aria-label={S.playing ? 'Pause' : 'Play'} onClick={() => setPlaying(!S.playing)}>
         {S.playing
           ? <span className="ic"><svg className="i" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" /></svg></span>
           : <span className="ic"><svg className="i" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" /></svg></span>}
       </button>
-      <div className="seg" id="speed">{[1, 3].map(v => <button key={v} data-v={v} aria-pressed={S.speed === v} onClick={() => setSpeed(v)}>{v}×</button>)}</div></>}
+      <div className="seg" id="speed">{[1, 3].map(v => <button key={v} data-v={v} aria-pressed={S.speed === v} onClick={() => setSpeed(v)}>{v}×</button>)}</div>
       {!CH && <button className="ctl" id="restart" onClick={() => { restart(0); resetChartScale(); }}>Restart</button>}
     </div>
   );
@@ -58,18 +51,28 @@ function Header() {
     return { k, s, d, m, ins, r, score: r ? r.p : ins ? 0.05 : 0.9 };
   });
   if (!S.ended) rows.sort((a, b) => b.score - a.score);
+  const L = CH && CFG?.launches && CFG.launches.length > 1 ? CFG.launches : null, dayLen = (CFG?.hour || 1) * 24;
+  const dayNo = (start: number) => Math.floor((Date.now() / 1000 - start) / dayLen) + 1;
   const pick = (k: string) => { if (k === S.sc) return; const t = S.ended ? null : S.t, pl = S.playing; S.sc = k; restart(t ?? openCase()); if (t != null) { S.playing = pl; emit(); } resetChartScale(); };
   return (
     <header>
       <div className="logo"><i />Hold or Break</div>
       <nav className="rail" id="rail" aria-label="Live launches">
-        {rows.map(({ k, s, d, m, ins, r }) => (
+        {L && L.filter(l => l.which !== S.sc).length > 0 && rows.length === 1 ? L.map(l => {
+          if (l.which !== S.sc) { const n = dayNo(l.start); return <a key={l.which} className="lchip" href={`?launch=${l.which}`}><b>{l.ticker}</b><span className="x num">{n > 7 ? 'Week over' : `D${Math.max(1, n)}`}</span></a>; }
+          const { k, s, d, m, ins, r } = rows[0];
+          return <button key={k} className="lchip" data-k={k} aria-current><b>{s.ticker}</b><span className="x num">D{d + 1} {pct(m)}</span>
+            {r ? <span className={`v num ${r.out ? 'b' : r.p >= 0.3 ? 'a' : 'h'}`}>BREAK {pc(r.p)}</span> : <span className={`v ${ins ? 'h' : 'b'}`}>{ins ? 'HOLD' : 'BREAK'}</span>}</button>;
+        }) : rows.map(({ k, s, d, m, ins, r }) => (
           <button key={k} className="lchip" data-k={k} aria-current={k === S.sc} onClick={() => pick(k)}>
             <b>{s.ticker}</b><span className="x num">D{d + 1} {pct(m)}</span>
             {r ? <span className={`v num ${r.out ? 'b' : r.p >= 0.3 ? 'a' : 'h'}`}>BREAK {pc(r.p)}</span> : <span className={`v ${ins ? 'h' : 'b'}`}>{ins ? 'HOLD' : 'BREAK'}</span>}
           </button>
         ))}
       </nav>
+      {CH && <button className="lchip live" id="tagp" aria-label="On chain: contracts and your transactions" onClick={() => { S.info = 'chain'; emit(); }}>
+        <span className={`ld${CH.fails >= 3 ? ' off' : ''}`} /><span id="livet">{CH.fails >= 3 ? 'Reconnecting' : 'Live'}</span><span className="x lx"> · {CH.label}</span>
+      </button>}
       <Wallet />
     </header>
   );
@@ -89,8 +92,14 @@ function Wallet() {
   return (
     <div className="wallet"><span className="dot" /><span className="w">{S.wallet} ·</span><span key={S.balBump} className={`num v${S.balBump ? ' bump' : ''}`} id="bal">{fmt$(S.bal)}</span>
       {faucet && <button className="fau" disabled={!!busy} onClick={async () => {
-        setBusy('…'); try { const r = await fetch(CFG!.faucet!, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: CH!.you }) }); toast(r.ok ? 'Test USDC is on its way.' : 'The faucet said no. Try again in a minute.', 'var(--text)'); } catch { toast('The faucet is offline.', 'var(--text)'); } setBusy('');
-      }}>{busy || 'Get test USDC'}</button>}
+        setBusy('Sending…');
+        try {
+          const r = await fetch(CFG!.faucet!, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: CH!.you }) });
+          const j = await r.json().catch(() => ({}));
+          toast(r.ok ? 'Sent: $1,000 test USDC, launch tokens for liquidity, and gas.' : esc(j.error || 'The faucet said no. Try again in a minute.'), 'var(--text)');
+        } catch { toast('The faucet is offline.', 'var(--text)'); }
+        setBusy('');
+      }}>{busy || 'Get test funds'}</button>}
     </div>
   );
 }
@@ -282,6 +291,18 @@ function Slip({ where }: { where: 'desk' | 'sheet' }) {
     <div className="note">{note}</div></>;
 }
 
+/* ---------- what you do here: bet, add liquidity, or (the token team only) the team's Hold money ---------- */
+function Roles() {
+  useGame();
+  const isTeam = !CFG || !CH || CH.you.toLowerCase() === CFG.team.toLowerCase(); // the replay and the local demo show every view
+  const list: Role[] = isTeam ? ['trader', 'lp', 'team'] : ['trader', 'lp'];
+  return (
+    <div className="seg roles" id="role" role="tablist" aria-label="What you do">
+      {list.map(r => <button key={r} role="tab" data-v={r} aria-selected={S.role === r} aria-pressed={S.role === r} onClick={() => { S.role = r; emit(); }}>{r === 'trader' ? 'Bet' : r === 'lp' ? 'Liquidity' : 'Team'}</button>)}
+    </div>
+  );
+}
+
 /* ---------- phone: the pinned bar opens the sheet ---------- */
 function PhoneBar() {
   useGame();
@@ -373,7 +394,8 @@ export default function App() {
   useEffect(() => {
     let raf = 0, last = performance.now();
     (async () => {
-      const QP = new URLSearchParams(location.search), remote = process.env.NEXT_PUBLIC_CONFIG_URL;
+      const QP = new URLSearchParams(location.search), base = process.env.NEXT_PUBLIC_CONFIG_URL, lq = QP.get('launch');
+      const remote = base && lq ? `${base}${base.includes('?') ? '&' : '?'}launch=${encodeURIComponent(lq)}` : base;
       if (!QP.has('offline')) {
         try {
           const r = await fetch(remote || '/chain/config');
@@ -383,6 +405,7 @@ export default function App() {
             await chainStart({ ...cfg, unlocked: cfg.unlocked ?? !remote, drivable: cfg.drivable ?? !remote });
           }
         } catch { /* no chain: the offline replay */ }
+        if (!CH && remote) setTimeout(() => toast("Can't reach the game server. Showing a replay of a real launch week.", 'var(--text)'), 400);
       }
       if (!CH && QP.get('sc') && SC[QP.get('sc')!]) S.sc = QP.get('sc')!;
       if (CH) { restart(CH.t); S.playing = CH.playing; }
@@ -423,14 +446,14 @@ export default function App() {
             {ready && <Feed />}
           </div>
           <div className="col">
-            <aside className="card slip desk" id="slipDesk" aria-label="Your action">{ready && <Slip where="desk" />}</aside>
+            <aside className="card slip desk" id="slipDesk" aria-label="Your action">{ready && <><Roles /><Slip where="desk" /></>}</aside>
             <How where="dk" />
           </div>
         </div>
       </div>
       {ready && <PhoneBar />}
       <div className={`scrim${S.sheet || S.info || S.result ? ' on' : ''}`} id="scrim" onClick={closeAll} />
-      <div className={`card slip sheet${S.sheet ? ' on' : ''}`} id="sheet" role="dialog" aria-label="Your action">{ready && <Slip where="sheet" />}</div>
+      <div className={`card slip sheet${S.sheet ? ' on' : ''}`} id="sheet" role="dialog" aria-label="Your action">{ready && <><Roles /><Slip where="sheet" /></>}</div>
       {ready && <Result />}
       {ready && <Info />}
       <Toasts />
