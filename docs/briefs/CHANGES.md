@@ -2,6 +2,22 @@
 
 One dated line per change to anything another workstream reads (events, views, errors, deployments fields, /config shape). Newest first.
 
+- 29 Nov 2026 (later), uhi11-90 (backend, web: UI pass the user asked for), for everyone:
+  - **Routes:** `/` is now the home page (design pick A: a Polymarket-style grid, one card per launch). The game moved to `/launch?launch=pump|close|calm`, and `&side=hold|break` preselects a side.
+  - **New `GET /markets`:** every launch in one read, cached for 2.5 s. Each launch has `which`, `ticker`, `day`, `hod`, `phase` (open|paused|closed|over), `move`, `inside`, `chance`, `hold`, `brk`, `payHold`, `payBreak`, `closesInHours`, `settlesInHours`, `lpsPaid`, `results[]` and `priceUSD`.
+  - **Claiming is a button now.** The page no longer auto-claims after a settle: a Claim bar shows the total won.
+  - **New in the action card:**
+    - Liquidity reads the real position: value, the split between the two tokens, and earned (fee growth since the position's checkpoint). It has Add and Remove (25%, 50%, All).
+    - Sponsor (was Team) is open to any wallet: `sponsor()`, the sponsors list, and `withdrawSponsor()` after the week.
+  - **Every write sets its own gas limit**: the estimate × 1.3 + 80k. A call that crosses an 18:00 or midnight boundary needs more.
+  - **Plain words:**
+    - a tagline under the logo;
+    - a chart title with the $ price, a Y axis in %, and a legend;
+    - a source line under "chance it breaks";
+    - the reason bets are paused, in the card;
+    - shorter info panels.
+  - No contract change.
+
 - 29 Nov 2026, uhi11-90 (contracts, backend, web: the user asked this session to make web/ production-ready too), for everyone:
   - **Three launches per deploy.** One hook, market and USDC; then PANGEA (`pump`), AXIS (`close`) and vAPI (`calm`), each its own token and pool. No contract changed: events, views, errors and calls are as before.
   - **Deployments: new field `launches`** (`pump`/`close`/`calm` → `ticker`, `launch`, `poolId`, `currency0`, `currency1`, `launchIsCurrency0`, `start`). The top-level fields are the first launch, as before. The committed `unichain-sepolia.json` predates it.
