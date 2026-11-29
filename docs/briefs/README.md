@@ -17,5 +17,5 @@ Shared files (`PRD.md`, `docs/`) change only by small, separate commits, with th
 ## Rules for everyone
 
 - No secret ever enters git: private keys and RPC keys live in `.env` (gitignored). Commit an `.env.example` with empty values.
-- The repo is private. Don't paste addresses, keys or the repo link into outside services.
+- The repo is public (from 29 Nov 2026). Keys, RPC keys and `.env` values still never leave this machine.
 - `forge test` stays green on main (24 tests on 28 Nov 2026).
