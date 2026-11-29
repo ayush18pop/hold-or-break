@@ -17,10 +17,13 @@ export const ROOT = new URL('..', import.meta.url).pathname;
 try { process.loadEnvFile(new URL('.env', import.meta.url).pathname); } catch { /* no .env: use the environment */ }
 
 export const NAMES = ['team', 'kai.eth', 'mira', 'degenjoe', 'lena.base', 'tomo', 'nadia.eth'];
-export const NETWORK = {
-  name: 'Unichain Sepolia', chainId: 1301, publicRpc: 'https://sepolia.unichain.org', explorer: 'https://unichain-sepolia.blockscout.com',
-  deployments: ROOT + 'contracts/deployments/unichain-sepolia.json',
-};
+// FORK=<rpc url> runs everything against a local anvil fork of Unichain Sepolia (backend/fork.sh) instead of the real chain
+const FORK = process.env.FORK;
+export const NETWORK = FORK
+  ? { name: 'Unichain Sepolia (local fork)', chainId: 1301, publicRpc: FORK, explorer: 'https://unichain-sepolia.blockscout.com',
+      deployments: ROOT + 'contracts/deployments/unichain-sepolia.fork.json', fork: true }
+  : { name: 'Unichain Sepolia', chainId: 1301, publicRpc: 'https://sepolia.unichain.org', explorer: 'https://unichain-sepolia.blockscout.com',
+      deployments: ROOT + 'contracts/deployments/unichain-sepolia.json', fork: false };
 export const chain = defineChain({
   id: NETWORK.chainId, name: NETWORK.name, nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
   rpcUrls: { default: { http: [NETWORK.publicRpc] } }, blockExplorers: { default: { name: 'Blockscout', url: NETWORK.explorer } },

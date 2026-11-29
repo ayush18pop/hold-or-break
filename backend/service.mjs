@@ -14,8 +14,9 @@ const PORT = Number(process.env.PORT || 8787), HOST = process.env.HOST || '0.0.0
 const ORIGINS = (process.env.ALLOWED_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000').split(',').map((s) => s.trim()).filter(Boolean);
 const RPC = process.env.RPC_URL || NETWORK.publicRpc;
 const FAUCET = { usdc: 1_000n * 10n ** 6n, launch: 100_000n * 10n ** 18n, eth: parseEther(process.env.FAUCET_ETH || '0.001'), ethBelow: parseEther('0.0005') };
-const LIMIT = { perAddressMs: 12 * 3600_000, perIpPerDay: Number(process.env.FAUCET_PER_IP || 5) };
-const STATE_FILE = new URL('.faucet-state.json', import.meta.url).pathname;
+// on a local fork the faucet has no limits: the ETH and tokens are free there
+const LIMIT = NETWORK.fork ? { perAddressMs: 0, perIpPerDay: Infinity } : { perAddressMs: 12 * 3600_000, perIpPerDay: Number(process.env.FAUCET_PER_IP || 5) };
+const STATE_FILE = new URL(NETWORK.fork ? '.faucet-state.fork.json' : '.faucet-state.json', import.meta.url).pathname;
 
 const which = process.argv[2] || process.env.KEEPER_PATH || 'pump';
 const k = await createKeeper({ which });
@@ -45,7 +46,7 @@ async function faucet(address, ip) {
   if (!isAddress(address)) return [400, { ok: false, error: 'not an address' }];
   const a = getAddress(address), now = Date.now();
   const last = lim.addr[a.toLowerCase()];
-  if (last && now - last < LIMIT.perAddressMs) return [429, { ok: false, error: `this address was funded ${Math.round((now - last) / 60000)} min ago; try again in ${Math.ceil((LIMIT.perAddressMs - (now - last)) / 3600_000)} h` }];
+  if (last && now - last < LIMIT.perAddressMs && LIMIT.perAddressMs) return [429, { ok: false, error: `this address was funded ${Math.round((now - last) / 60000)} min ago; try again in ${Math.ceil((LIMIT.perAddressMs - (now - last)) / 3600_000)} h` }];
   const hits = (lim.ip[ip] || []).filter((t) => now - t < 86400_000);
   if (hits.length >= LIMIT.perIpPerDay) return [429, { ok: false, error: 'too many faucet requests from this network today' }];
   if (inFlight.has(a)) return [429, { ok: false, error: 'already sending to this address' }];

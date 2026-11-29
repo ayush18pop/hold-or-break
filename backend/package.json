@@ -6,7 +6,8 @@
     "demo": "node serve.mjs pump --at 30",
     "week": "node replay.mjs pump",
     "keeper": "node keeper.mjs",
-    "live": "node service.mjs"
+    "live": "node service.mjs",
+    "fork": "./fork.sh"
   },
   "dependencies": {
     "viem": "^2.21.54"
