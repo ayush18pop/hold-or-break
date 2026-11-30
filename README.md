@@ -140,25 +140,25 @@ forge test
 
 ## Deployments
 
-Live on Unichain Sepolia (chain id 1301), deployed 30 Nov 2026 at block 69173536. Days are 600 s, so each launch's week runs 70 minutes.
+Live on Unichain Sepolia (chain id 1301), deployed 30 Nov 2026 at block 69176297. Days are 600 s, so each launch's week runs 70 minutes.
 
 | Contract | Address |
 |---|---|
 | PoolManager (Uniswap's) | [`0x00B036B58a818B1BC34d502D3fE730Db729e62AC`](https://unichain-sepolia.blockscout.com/address/0x00B036B58a818B1BC34d502D3fE730Db729e62AC) |
-| HoldOrBreakHook | [`0xB1cab74B7d666588c5fE190F7dcc08439cDF1080`](https://unichain-sepolia.blockscout.com/address/0xB1cab74B7d666588c5fE190F7dcc08439cDF1080) |
-| HoldOrBreakMarket | [`0x978384Bb9893970DB24E935F51da506866bc6Fc8`](https://unichain-sepolia.blockscout.com/address/0x978384Bb9893970DB24E935F51da506866bc6Fc8) |
-| USDC (FaucetToken, test) | [`0x215Fe5B1E38d337ffd886332db6245bF2C2C4ba2`](https://unichain-sepolia.blockscout.com/address/0x215Fe5B1E38d337ffd886332db6245bF2C2C4ba2) |
-| PANGEA (`pump`, FaucetToken) | [`0x11D38225e13c80DC6B92Da1b5be2514A6A63025e`](https://unichain-sepolia.blockscout.com/address/0x11D38225e13c80DC6B92Da1b5be2514A6A63025e) |
-| AXIS (`close`, FaucetToken) | [`0xE9136c325D2B2babCc4a742C1fbE5a4FB5C00879`](https://unichain-sepolia.blockscout.com/address/0xE9136c325D2B2babCc4a742C1fbE5a4FB5C00879) |
-| vAPI (`calm`, FaucetToken) | [`0xa18c9A672e11B2a2016B8A0c1ec3B98471c78aCf`](https://unichain-sepolia.blockscout.com/address/0xa18c9A672e11B2a2016B8A0c1ec3B98471c78aCf) |
-| PoolSwapTest | [`0x81dEed9263f732a0eD784eFc7F9b6081ac1CeB66`](https://unichain-sepolia.blockscout.com/address/0x81dEed9263f732a0eD784eFc7F9b6081ac1CeB66) |
-| PoolModifyLiquidityTest | [`0xF812De865Ba85B1bf50C684F264d0E6887262957`](https://unichain-sepolia.blockscout.com/address/0xF812De865Ba85B1bf50C684F264d0E6887262957) |
+| HoldOrBreakHook | [`0xf07c4e5699C3421E5a06f655d4c3705bDE8F9080`](https://unichain-sepolia.blockscout.com/address/0xf07c4e5699C3421E5a06f655d4c3705bDE8F9080) |
+| HoldOrBreakMarket | [`0x8f75e67913F8B9D16b2a72C33306b2ed2cb0984b`](https://unichain-sepolia.blockscout.com/address/0x8f75e67913F8B9D16b2a72C33306b2ed2cb0984b) |
+| USDC (FaucetToken, test) | [`0xD41B6a4Fca6Ca07C98b280f05C891799fA19c92d`](https://unichain-sepolia.blockscout.com/address/0xD41B6a4Fca6Ca07C98b280f05C891799fA19c92d) |
+| PANGEA (`pump`, FaucetToken) | [`0xF3A3C139861cB51e0e9275a6BfE2b5dc8B2319Fd`](https://unichain-sepolia.blockscout.com/address/0xF3A3C139861cB51e0e9275a6BfE2b5dc8B2319Fd) |
+| AXIS (`close`, FaucetToken) | [`0xDC50c3388259aCc1961F1B8328BB6d104565079F`](https://unichain-sepolia.blockscout.com/address/0xDC50c3388259aCc1961F1B8328BB6d104565079F) |
+| vAPI (`calm`, FaucetToken) | [`0x06BF79CcD6E0ff2438704d8a7b4A1294417B33C3`](https://unichain-sepolia.blockscout.com/address/0x06BF79CcD6E0ff2438704d8a7b4A1294417B33C3) |
+| PoolSwapTest | [`0x0EFCd5519399F6AB2A77a2dE90829642fc912E19`](https://unichain-sepolia.blockscout.com/address/0x0EFCd5519399F6AB2A77a2dE90829642fc912E19) |
+| PoolModifyLiquidityTest | [`0x98d065EF586359d626E30554d6941a3739d756cC`](https://unichain-sepolia.blockscout.com/address/0x98d065EF586359d626E30554d6941a3739d756cC) |
 
 | Pool | Pool id |
 |---|---|
-| PANGEA / USDC | `0xcba08a1bc7c90c249871d6200b3a5abfb69335b4fbe98b166fafd95bb4850695` |
-| AXIS / USDC | `0xdaf5298260a0cc103304276257b7dece4af23083bfb655e4c37c51c7d5308987` |
-| vAPI / USDC | `0x301beb75e6298b345b0ef83d8c501352c8da2f3f26987abef3995c8c21c031f9` |
+| PANGEA / USDC | `0xc958aad233079879bd71a56b076ac78e5c7255226684dc9d35eea5a75b5463d5` |
+| AXIS / USDC | `0x04948f0a6ea00a4aff6eb430fff3a6ae0212d489f709edba0fadbac81ed04f4e` |
+| vAPI / USDC | `0xfc945d081c348f5be83e69ca512321fa48ab4184564aa10ad2749a26173bb652` |
 
 The deploy script writes every address and pool id to [`contracts/deployments/unichain-sepolia.json`](contracts/deployments/unichain-sepolia.json). Explorer: https://unichain-sepolia.blockscout.com. How to deploy and verify: [`contracts/README.md`](contracts/README.md).
 
