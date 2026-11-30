@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/img/logo.png" width="96" alt="Hold or Break logo">
+  <img src="docs/img/logo.png" width="128" alt="Hold or Break logo: a coin mid-flip, green face, orange edge">
 </p>
 
 <h1 align="center">Hold or Break</h1>
