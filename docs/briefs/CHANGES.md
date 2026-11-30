@@ -3,12 +3,13 @@
 One dated line per change to anything another workstream reads (events, views, errors, deployments fields, /config shape). Newest first.
 
 - 30 Nov 2026, uhi11-90 (contracts, backend), for everyone: **the live Unichain Sepolia deploy, three launches.**
-  - Deployed at block 69173536, `dayLength` 600 s (a 70-minute week). It replaces the 28 Nov deploy.
-  - Hook `0xB1cab74B7d666588c5fE190F7dcc08439cDF1080`, market `0x978384Bb9893970DB24E935F51da506866bc6Fc8`, USDC `0x215Fe5B1E38d337ffd886332db6245bF2C2C4ba2`, swap router `0x81dEed9263f732a0eD784eFc7F9b6081ac1CeB66`, LP router `0xF812De865Ba85B1bf50C684F264d0E6887262957`.
-  - Launches: PANGEA (`pump`) token `0x11D38225e13c80DC6B92Da1b5be2514A6A63025e`, pool `0xcba08a1bc7c90c249871d6200b3a5abfb69335b4fbe98b166fafd95bb4850695`; AXIS (`close`) token `0xE9136c325D2B2babCc4a742C1fbE5a4FB5C00879`, pool `0xdaf5298260a0cc103304276257b7dece4af23083bfb655e4c37c51c7d5308987`; vAPI (`calm`) token `0xa18c9A672e11B2a2016B8A0c1ec3B98471c78aCf`, pool `0x301beb75e6298b345b0ef83d8c501352c8da2f3f26987abef3995c8c21c031f9`.
+  - Deployed at block 69176297, `dayLength` 600 s (a 70-minute week). It replaces the 28 Nov deploy, and an earlier 30 Nov one (block 69173536) used for a rehearsal.
+  - Hook `0xf07c4e5699C3421E5a06f655d4c3705bDE8F9080`, market `0x8f75e67913F8B9D16b2a72C33306b2ed2cb0984b`, USDC `0xD41B6a4Fca6Ca07C98b280f05C891799fA19c92d`, swap router `0x0EFCd5519399F6AB2A77a2dE90829642fc912E19`, LP router `0x98d065EF586359d626E30554d6941a3739d756cC`.
+  - Launches: PANGEA (`pump`) token `0xF3A3C139861cB51e0e9275a6BfE2b5dc8B2319Fd`, pool `0xc958aad233079879bd71a56b076ac78e5c7255226684dc9d35eea5a75b5463d5`; AXIS (`close`) token `0xDC50c3388259aCc1961F1B8328BB6d104565079F`, pool `0x04948f0a6ea00a4aff6eb430fff3a6ae0212d489f709edba0fadbac81ed04f4e`; vAPI (`calm`) token `0x06BF79CcD6E0ff2438704d8a7b4A1294417B33C3`, pool `0xfc945d081c348f5be83e69ca512321fa48ab4184564aa10ad2749a26173bb652`.
   - `deployments/unichain-sepolia.json` now has the `launches` object (per launch: `ticker`, `launch`, `currency0/1`, `launchIsCurrency0`, `poolId`, `start`), the same as the fork file. The top-level fields still describe `pump`.
   - The service runs locally on :8787 (`npm run live`); `/config?launch=pump|close|calm` and `/markets` work against the live chain. No public URL yet.
   - `script/verify-unichain.sh` verifies all three launch tokens.
+  - The keeper sends the fee round trip's two swaps back to back, so they land in one block: on a 1 s chain the page no longer sees a displaced price (a spike on the chart, and sometimes a pause in betting).
 - 29 Nov 2026 (later), uhi11-90 (backend, web: UI pass the user asked for), for everyone:
   - **Routes:** `/` is now the home page (design pick A: a Polymarket-style grid, one card per launch). The game moved to `/launch?launch=pump|close|calm`, and `&side=hold|break` preselects a side.
   - **New `GET /markets`:** every launch in one read, cached for 2.5 s. Each launch has `which`, `ticker`, `day`, `hod`, `phase` (open|paused|closed|over), `move`, `inside`, `chance`, `hold`, `brk`, `payHold`, `payBreak`, `closesInHours`, `settlesInHours`, `lpsPaid`, `results[]` and `priceUSD`.
