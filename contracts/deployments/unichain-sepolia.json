@@ -1,47 +1,47 @@
 {
   "chainId": 1301,
-  "currency0": "0x11D38225e13c80DC6B92Da1b5be2514A6A63025e",
-  "currency1": "0x215Fe5B1E38d337ffd886332db6245bF2C2C4ba2",
+  "currency0": "0xD41B6a4Fca6Ca07C98b280f05C891799fA19c92d",
+  "currency1": "0xF3A3C139861cB51e0e9275a6BfE2b5dc8B2319Fd",
   "dayLength": 600,
-  "hook": "0xB1cab74B7d666588c5fE190F7dcc08439cDF1080",
-  "launch": "0x11D38225e13c80DC6B92Da1b5be2514A6A63025e",
-  "launchIsCurrency0": true,
+  "hook": "0xf07c4e5699C3421E5a06f655d4c3705bDE8F9080",
+  "launch": "0xF3A3C139861cB51e0e9275a6BfE2b5dc8B2319Fd",
+  "launchIsCurrency0": false,
   "launches": {
     "calm": {
-      "currency0": "0x215Fe5B1E38d337ffd886332db6245bF2C2C4ba2",
-      "currency1": "0xa18c9A672e11B2a2016B8A0c1ec3B98471c78aCf",
-      "launch": "0xa18c9A672e11B2a2016B8A0c1ec3B98471c78aCf",
-      "launchIsCurrency0": false,
-      "poolId": "0x301beb75e6298b345b0ef83d8c501352c8da2f3f26987abef3995c8c21c031f9",
+      "currency0": "0x06BF79CcD6E0ff2438704d8a7b4A1294417B33C3",
+      "currency1": "0xD41B6a4Fca6Ca07C98b280f05C891799fA19c92d",
+      "launch": "0x06BF79CcD6E0ff2438704d8a7b4A1294417B33C3",
+      "launchIsCurrency0": true,
+      "poolId": "0xfc945d081c348f5be83e69ca512321fa48ab4184564aa10ad2749a26173bb652",
       "ticker": "vAPI",
-      "start": 1796026043
+      "start": 1796028803
     },
     "close": {
-      "currency0": "0x215Fe5B1E38d337ffd886332db6245bF2C2C4ba2",
-      "currency1": "0xE9136c325D2B2babCc4a742C1fbE5a4FB5C00879",
-      "launch": "0xE9136c325D2B2babCc4a742C1fbE5a4FB5C00879",
+      "currency0": "0xD41B6a4Fca6Ca07C98b280f05C891799fA19c92d",
+      "currency1": "0xDC50c3388259aCc1961F1B8328BB6d104565079F",
+      "launch": "0xDC50c3388259aCc1961F1B8328BB6d104565079F",
       "launchIsCurrency0": false,
-      "poolId": "0xdaf5298260a0cc103304276257b7dece4af23083bfb655e4c37c51c7d5308987",
+      "poolId": "0x04948f0a6ea00a4aff6eb430fff3a6ae0212d489f709edba0fadbac81ed04f4e",
       "ticker": "AXIS",
-      "start": 1796026023
+      "start": 1796028782
     },
     "pump": {
-      "currency0": "0x11D38225e13c80DC6B92Da1b5be2514A6A63025e",
-      "currency1": "0x215Fe5B1E38d337ffd886332db6245bF2C2C4ba2",
-      "launch": "0x11D38225e13c80DC6B92Da1b5be2514A6A63025e",
-      "launchIsCurrency0": true,
-      "poolId": "0xcba08a1bc7c90c249871d6200b3a5abfb69335b4fbe98b166fafd95bb4850695",
+      "currency0": "0xD41B6a4Fca6Ca07C98b280f05C891799fA19c92d",
+      "currency1": "0xF3A3C139861cB51e0e9275a6BfE2b5dc8B2319Fd",
+      "launch": "0xF3A3C139861cB51e0e9275a6BfE2b5dc8B2319Fd",
+      "launchIsCurrency0": false,
+      "poolId": "0xc958aad233079879bd71a56b076ac78e5c7255226684dc9d35eea5a75b5463d5",
       "ticker": "PANGEA",
-      "start": 1796026001
+      "start": 1796028760
     }
   },
-  "lpRouter": "0xF812De865Ba85B1bf50C684F264d0E6887262957",
-  "market": "0x978384Bb9893970DB24E935F51da506866bc6Fc8",
-  "poolId": "0xcba08a1bc7c90c249871d6200b3a5abfb69335b4fbe98b166fafd95bb4850695",
+  "lpRouter": "0x98d065EF586359d626E30554d6941a3739d756cC",
+  "market": "0x8f75e67913F8B9D16b2a72C33306b2ed2cb0984b",
+  "poolId": "0xc958aad233079879bd71a56b076ac78e5c7255226684dc9d35eea5a75b5463d5",
   "poolManager": "0x00B036B58a818B1BC34d502D3fE730Db729e62AC",
-  "swapRouter": "0x81dEed9263f732a0eD784eFc7F9b6081ac1CeB66",
+  "swapRouter": "0x0EFCd5519399F6AB2A77a2dE90829642fc912E19",
   "team": "0x20c9dc7572Df0BebE6c61361375FcC49Ee61Bc57",
-  "usdc": "0x215Fe5B1E38d337ffd886332db6245bF2C2C4ba2",
-  "block": 69173536,
-  "start": 1796026001
+  "usdc": "0xD41B6a4Fca6Ca07C98b280f05C891799fA19c92d",
+  "block": 69176297,
+  "start": 1796028760
 }
