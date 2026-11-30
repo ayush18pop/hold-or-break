@@ -2,6 +2,13 @@
 
 One dated line per change to anything another workstream reads (events, views, errors, deployments fields, /config shape). Newest first.
 
+- 30 Nov 2026, uhi11-90 (contracts, backend), for everyone: **the live Unichain Sepolia deploy, three launches.**
+  - Deployed at block 69173536, `dayLength` 600 s (a 70-minute week). It replaces the 28 Nov deploy.
+  - Hook `0xB1cab74B7d666588c5fE190F7dcc08439cDF1080`, market `0x978384Bb9893970DB24E935F51da506866bc6Fc8`, USDC `0x215Fe5B1E38d337ffd886332db6245bF2C2C4ba2`, swap router `0x81dEed9263f732a0eD784eFc7F9b6081ac1CeB66`, LP router `0xF812De865Ba85B1bf50C684F264d0E6887262957`.
+  - Launches: PANGEA (`pump`) token `0x11D38225e13c80DC6B92Da1b5be2514A6A63025e`, pool `0xcba08a1bc7c90c249871d6200b3a5abfb69335b4fbe98b166fafd95bb4850695`; AXIS (`close`) token `0xE9136c325D2B2babCc4a742C1fbE5a4FB5C00879`, pool `0xdaf5298260a0cc103304276257b7dece4af23083bfb655e4c37c51c7d5308987`; vAPI (`calm`) token `0xa18c9A672e11B2a2016B8A0c1ec3B98471c78aCf`, pool `0x301beb75e6298b345b0ef83d8c501352c8da2f3f26987abef3995c8c21c031f9`.
+  - `deployments/unichain-sepolia.json` now has the `launches` object (per launch: `ticker`, `launch`, `currency0/1`, `launchIsCurrency0`, `poolId`, `start`), the same as the fork file. The top-level fields still describe `pump`.
+  - The service runs locally on :8787 (`npm run live`); `/config?launch=pump|close|calm` and `/markets` work against the live chain. No public URL yet.
+  - `script/verify-unichain.sh` verifies all three launch tokens.
 - 29 Nov 2026 (later), uhi11-90 (backend, web: UI pass the user asked for), for everyone:
   - **Routes:** `/` is now the home page (design pick A: a Polymarket-style grid, one card per launch). The game moved to `/launch?launch=pump|close|calm`, and `&side=hold|break` preselects a side.
   - **New `GET /markets`:** every launch in one read, cached for 2.5 s. Each launch has `which`, `ticker`, `day`, `hod`, `phase` (open|paused|closed|over), `move`, `inside`, `chance`, `hold`, `brk`, `payHold`, `payBreak`, `closesInHours`, `settlesInHours`, `lpsPaid`, `results[]` and `priceUSD`.
