@@ -53,7 +53,7 @@ export function makeSender({ pub, wallet, onTx = () => {} }) {
     if (!fees || Date.now() - feesAt > 30_000) { fees = await pub.estimateFeesPerGas(); feesAt = Date.now(); }
     return { maxFeePerGas: fees.maxFeePerGas * 2n, maxPriorityFeePerGas: fees.maxPriorityFeePerGas };
   }
-  return function send(account, to, abiX, functionName, args = [], { value, estimate = false } = {}) {
+  return function send(account, to, abiX, functionName, args = [], { value, estimate = false, noWait = false } = {}) {
     let q = queues.get(account.address);
     if (!q) queues.set(account.address, (q = { tail: Promise.resolve(), nonce: null }));
     const what = functionName || 'transfer';
@@ -71,6 +71,9 @@ export function makeSender({ pub, wallet, onTx = () => {} }) {
           }
           const hash = await wallet.sendTransaction({ account, chain, to, data, value, gas, nonce: q.nonce, ...(await feeData()) });
           q.nonce++;
+          // noWait: hand back at once so the queue sends the next tx into the same block (the fee round trip's two legs);
+          // the caller awaits `mined`
+          if (noWait) return { transactionHash: hash, mined: pub.waitForTransactionReceipt({ hash, timeout: 60_000 }).then((rc) => { if (rc.status === 'success') onTx({ hash, what, from: account.address }); return rc; }) };
           const rc = await pub.waitForTransactionReceipt({ hash, timeout: 60_000 });
           if (rc.status !== 'success') {
             // a reused limit can be short when this call does more work (a swap that opens a new day): the hook then runs out
@@ -202,8 +205,12 @@ export async function createKeeper({ which = process.env.KEEPER_PATH || 'pump', 
   }
   async function roundTrip(a) {
     if (a < 1_000_000n) return;
-    await send(keeper, dep.swapRouter, SWAP, 'swap', [key, { zeroForOne: usdcIs0, amountSpecified: -a, sqrtPriceLimitX96: usdcIs0 ? MIN_SQRT : MAX_SQRT }, TS, '0x']);
-    await send(keeper, dep.swapRouter, SWAP, 'swap', [key, { zeroForOne: !usdcIs0, amountSpecified: a, sqrtPriceLimitX96: !usdcIs0 ? MIN_SQRT : MAX_SQRT }, TS, '0x']);
+    // both legs go out back to back so they land in one block: the price never shows the displaced middle (on a 1 s chain,
+    // waiting for the first receipt left it off-path for a block, which the page drew as a spike and could pause bets)
+    const out = await send(keeper, dep.swapRouter, SWAP, 'swap', [key, { zeroForOne: usdcIs0, amountSpecified: -a, sqrtPriceLimitX96: usdcIs0 ? MIN_SQRT : MAX_SQRT }, TS, '0x'], { noWait: true });
+    const back = await send(keeper, dep.swapRouter, SWAP, 'swap', [key, { zeroForOne: !usdcIs0, amountSpecified: a, sqrtPriceLimitX96: !usdcIs0 ? MIN_SQRT : MAX_SQRT }, TS, '0x'], { noWait: true });
+    const [r1, r2] = await Promise.all([out.mined, back.mined]);
+    if (r1.status !== 'success' || r2.status !== 'success') throw Object.assign(new Error(`round trip reverted ${r1.transactionHash} ${r2.transactionHash}`), { reverted: true });
   }
 
   // give each bot gas, USDC and the market approval (idempotent: only what is missing)
