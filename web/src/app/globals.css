@@ -46,7 +46,7 @@ svg.i{width:14px;height:14px;display:block;flex:none}
 /* Header */
 header{display:flex;align-items:center;gap:16px;padding:12px 0}
 .logo{font:700 18px/1 var(--f-head);letter-spacing:-.02em;white-space:nowrap;display:flex;align-items:center;gap:8px}
-.logo i{width:18px;height:18px;border-radius:5px;background:linear-gradient(180deg,var(--hold) 0 50%,var(--brk) 50%);display:inline-block}
+.logo i{width:24px;height:24px;background:url(/mark.png) center/contain no-repeat;display:inline-block}
 .rail{display:flex;gap:8px;overflow-x:auto;flex:1;scrollbar-width:none}
 .rail::-webkit-scrollbar{display:none}
 .lchip{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:10px;background:var(--card);border:1px solid var(--line);white-space:nowrap;font-size:13px}
