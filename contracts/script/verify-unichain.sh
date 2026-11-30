@@ -14,7 +14,10 @@ v() { # address, contract id, constructor args
   done
   done_ "$1" && echo "verified $2 $1" || { echo "FAILED $2"; return 1; }
 }
-v $(jq -r .launch $D) src/FaucetToken.sol:FaucetToken $(cast abi-encode "f(string,string,uint8,uint256)" Pangea PANGEA 18 100000000000000000000000)
+for w in pump:Pangea close:Axis calm:vAPI; do # the three launch tokens (name from DeployUnichain._launch)
+  k=${w%%:*}; n=${w#*:}; t=$(jq -r ".launches.$k.ticker" $D)
+  v $(jq -r ".launches.$k.launch" $D) src/FaucetToken.sol:FaucetToken $(cast abi-encode "f(string,string,uint8,uint256)" "$n" "$t" 18 100000000000000000000000)
+done
 v $(jq -r .usdc $D) src/FaucetToken.sol:FaucetToken $(cast abi-encode "f(string,string,uint8,uint256)" "USD Coin (test)" USDC 6 1000000000)
 v $(jq -r .swapRouter $D) lib/v4-core/src/test/PoolSwapTest.sol:PoolSwapTest $(cast abi-encode "f(address)" $PM)
 v $(jq -r .lpRouter $D) lib/v4-core/src/test/PoolModifyLiquidityTest.sol:PoolModifyLiquidityTest $(cast abi-encode "f(address)" $PM)
