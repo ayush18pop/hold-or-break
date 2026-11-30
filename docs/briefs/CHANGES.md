@@ -3,9 +3,9 @@
 One dated line per change to anything another workstream reads (events, views, errors, deployments fields, /config shape). Newest first.
 
 - 30 Nov 2026, uhi11-90 (contracts, backend), for everyone: **the live Unichain Sepolia deploy, three launches.**
-  - Deployed at block 69176297, `dayLength` 600 s (a 70-minute week). It replaces the 28 Nov deploy, and an earlier 30 Nov one (block 69173536) used for a rehearsal.
-  - Hook `0xf07c4e5699C3421E5a06f655d4c3705bDE8F9080`, market `0x8f75e67913F8B9D16b2a72C33306b2ed2cb0984b`, USDC `0xD41B6a4Fca6Ca07C98b280f05C891799fA19c92d`, swap router `0x0EFCd5519399F6AB2A77a2dE90829642fc912E19`, LP router `0x98d065EF586359d626E30554d6941a3739d756cC`.
-  - Launches: PANGEA (`pump`) token `0xF3A3C139861cB51e0e9275a6BfE2b5dc8B2319Fd`, pool `0xc958aad233079879bd71a56b076ac78e5c7255226684dc9d35eea5a75b5463d5`; AXIS (`close`) token `0xDC50c3388259aCc1961F1B8328BB6d104565079F`, pool `0x04948f0a6ea00a4aff6eb430fff3a6ae0212d489f709edba0fadbac81ed04f4e`; vAPI (`calm`) token `0x06BF79CcD6E0ff2438704d8a7b4A1294417B33C3`, pool `0xfc945d081c348f5be83e69ca512321fa48ab4184564aa10ad2749a26173bb652`.
+  - Deployed at block 69176750, `dayLength` 600 s (a 70-minute week). It replaces the 28 Nov deploy, and two earlier 30 Nov ones (blocks 69173536, 69176297) used for rehearsals.
+  - Hook `0x2E6ff604732ed2bd6135A9289fABB2969CaB5080`, market `0x9E869F4c657D243cDDcbA135113d7C80ECd489CC`, USDC `0xc771A321D3D79b6ADF3a23574A66b6F28c7FF789`, swap router `0xc50a97184AAe40cD1CaA03f0c98a7108604b0Bb4`, LP router `0xc9E117c180Eac4E92c10e1c90A08e714dffCDd9E`.
+  - Launches: PANGEA (`pump`) token `0xb913a049A1b827898b653E4645af8BbbaEd3d6D2`, pool `0x616cb62c10fe0aa340fcdb49b26e71b30faccf08c77f24807e4e12a3c80ea4d2`; AXIS (`close`) token `0xa3aC746ca092F3e987D78B29c117B07A0433A45a`, pool `0x933cc2ad2e4796d9e3290d956fb207e340b88c1548381041cd5cc35dd9fa0654`; vAPI (`calm`) token `0x26f743151097f2936e740B41E9e257Bdc3A093a6`, pool `0xe36eeabc7f8c2bc224462f44b6b40b1fb8ac153c5a1ae7e3bdfe685ec1f5651a`.
   - `deployments/unichain-sepolia.json` now has the `launches` object (per launch: `ticker`, `launch`, `currency0/1`, `launchIsCurrency0`, `poolId`, `start`), the same as the fork file. The top-level fields still describe `pump`.
   - The service runs locally on :8787 (`npm run live`); `/config?launch=pump|close|calm` and `/markets` work against the live chain. No public URL yet.
   - `script/verify-unichain.sh` verifies all three launch tokens.
