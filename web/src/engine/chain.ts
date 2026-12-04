@@ -38,6 +38,14 @@ const REFUSED: Record<string, string> = {
   '0xd25e6c85': 'This launch already has 4 sponsors, the most it takes.',
   '0x1f2a2005': 'Enter an amount.',
 };
+/* Solidity's Panic(uint256) (selector 0x4e487b71): a built-in check failed inside the contract, not a message the contract wrote.
+   The code says which check (0x11 overflow, 0x12 divide by zero, 0x32 index out of range, ...). Reported with the code so it can be traced. */
+const PANIC: Record<number, string> = { 0x01: 'an assert failed', 0x11: 'arithmetic overflow or underflow', 0x12: 'division by zero', 0x21: 'a value out of range', 0x22: 'bad storage encoding', 0x31: 'pop on an empty list', 0x32: 'index out of range', 0x41: 'too much memory', 0x51: 'call to an empty function' };
+export function panicText(d: unknown): string {
+  if (typeof d !== 'string' || !d.startsWith('0x4e487b71') || d.length < 74) return '';
+  const code = Number(BigInt('0x' + d.slice(10, 74)));
+  return `Not placed: the contract stopped on an internal check (panic 0x${code.toString(16)}: ${PANIC[code] ?? 'unknown'}). Nothing was taken. Send this code to the team.`;
+}
 const w32 = (v: string | number | bigint) => (typeof v === 'string' ? v.replace(/^0x/, '').toLowerCase().padStart(64, '0') : BigInt.asUintN(256, BigInt(v)).toString(16).padStart(64, '0'));
 const enc = (sel: string, ...a: (string | number | bigint)[]) => '0x' + sel + a.map(w32).join('');
 const words = (h: string) => { h = (h || '0x').replace(/^0x/, ''); const o: bigint[] = []; for (let i = 0; i + 64 <= h.length; i += 64) o.push(BigInt('0x' + h.slice(i, i + 64))); return o; };
@@ -151,7 +159,7 @@ export async function chainStart(cfg: ChainConfig) {
   }
   async function tx(to: string, data: string, what: string) { // simulate first, so a refusal comes back as a plain reason
     const [sim] = await rpc([['eth_call', [{ from: cfg.you, to, data }, 'latest']]]);
-    if (sim.error) { const d = (sim.error.data && (sim.error.data.data || sim.error.data)) || ''; const sel = typeof d === 'string' ? d.slice(0, 10) : ''; return REFUSED[sel] || `Not placed: the chain refused it (${sel || sim.error.message}).`; }
+    if (sim.error) { const d = (sim.error.data && (sim.error.data.data || sim.error.data)) || ''; const sel = typeof d === 'string' ? d.slice(0, 10) : ''; return REFUSED[sel] || panicText(d) || `Not placed: the chain refused it (${sel || sim.error.message}).`; }
     const s = await send(to, data); if (s.error) return `Not sent: ${s.error}`;
     let rc: any = null; for (let i = 0; i < 600 && !rc; i++) { [rc] = (await rpc([['eth_getTransactionReceipt', [s.hash]]])).map(x => x.result); if (!rc) await new Promise(r => setTimeout(r, cfg.unlocked ? 50 : 500)); }
     C.txs.unshift({ hash: s.hash!, what, ok: !!rc && rc.status === '0x1', block: rc ? parseInt(rc.blockNumber, 16) : 0 }); C.txs.length = Math.min(C.txs.length, 5);

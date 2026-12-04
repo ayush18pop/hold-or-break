@@ -42,19 +42,36 @@ export function activeProvider(): Eip1193 | undefined {
   return picked ?? (globalThis as { ethereum?: Eip1193 }).ethereum;
 }
 
+type AccountListener = (a: string | null) => void;
+const accountListeners = new Set<AccountListener>();
+const watched = new WeakSet<Eip1193>();
+/** Called when the wallet's account changes (the visitor switches accounts, or locks the wallet). */
+export function onAccountChange(f: AccountListener) { accountListeners.add(f); return () => { accountListeners.delete(f); }; }
+function watch(p: Eip1193) {
+  const on = (p as { on?: (e: string, f: (a: string[]) => void) => void }).on;
+  if (!on || watched.has(p)) return;
+  watched.add(p);
+  on.call(p, 'accountsChanged', (a: string[]) => accountListeners.forEach(f => f(a?.[0] ?? null)));
+}
+
 export function choose(w: Wallet) {
-  picked = w.provider; pickedName = w.name;
+  picked = w.provider; pickedName = w.name; watch(w.provider);
   try { localStorage.setItem(KEY, w.rdns); } catch { /* private mode: the pick lasts this page only */ }
 }
 
+/** The wallet the visitor used last (its rdns), so the sheet can pre-select it. */
+export function lastWalletRdns(): string { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } }
+
+/** Forget the pick: the site stops using that wallet until the visitor connects again. */
+export function clearWallet() { picked = null; pickedName = ''; try { localStorage.removeItem(KEY); } catch { /* ignore */ } }
+
 /** After a reload: the wallet the visitor picked last time, if it is still installed. */
 export async function restoreWallet(): Promise<Eip1193 | null> {
-  let rdns = '';
-  try { rdns = localStorage.getItem(KEY) || ''; } catch { /* ignore */ }
+  const rdns = lastWalletRdns();
   if (!rdns) return null;
   const w = (await discoverWallets(250)).find(x => x.rdns === rdns);
   if (!w) return null;
-  picked = w.provider; pickedName = w.name;
+  picked = w.provider; pickedName = w.name; watch(w.provider);
   return w.provider;
 }
 

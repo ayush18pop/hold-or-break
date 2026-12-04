@@ -9,6 +9,8 @@ import {
 import { chainStart, knownAccount, short, ZERO, type ChainConfig } from '@/engine/chain';
 import { configForPool } from '@/engine/launch';
 import { ConnectSheet } from './ConnectSheet';
+import { WalletButton } from './WalletButton';
+import { bootAccount } from '@/engine/session';
 
 let askConnect = () => {};
 function stubScenario(which: string, ticker: string) {
@@ -98,8 +100,23 @@ const readOnly = () => !!(CFG && CH && CH.you === ZERO);
 function Wallet() {
   useGame();
   const [busy, setBusy] = useState('');
-  if (readOnly()) return <button className="wallet connect" onClick={() => askConnect()}>Connect</button>;
+  if (readOnly()) return <WalletButton onConnect={() => askConnect()} onDisconnect={() => location.reload()} />;
   const faucet = CFG?.faucet && CH && S.bal < 1;
+  if (CFG && !CFG.unlocked) return (
+    <div className="hx-walletrow">
+      <span key={S.balBump} className={`num v${S.balBump ? ' bump' : ''}`} id="bal">{fmt$(S.bal)}</span>
+      {faucet && <button className="fau" disabled={!!busy} onClick={async () => {
+        setBusy('Sending…');
+        try {
+          const r = await fetch(CFG!.faucet!, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: CH!.you }) });
+          const j = await r.json().catch(() => ({}));
+          toast(r.ok ? 'Sent: $1,000 test USDC, launch tokens for liquidity, and gas.' : esc(j.error || 'The faucet said no. Try again in a minute.'), 'var(--text)');
+        } catch { toast('The faucet is offline.', 'var(--text)'); }
+        setBusy('');
+      }}>{busy || 'Get test funds'}</button>}
+      <WalletButton onConnect={() => askConnect()} onDisconnect={() => location.reload()} />
+    </div>
+  );
   return (
     <div className="wallet"><span className="dot" /><span className="w">{S.wallet} ·</span><span key={S.balBump} className={`num v${S.balBump ? ' bump' : ''}`} id="bal">{fmt$(S.bal)}</span>
       {faucet && <button className="fau" disabled={!!busy} onClick={async () => {
@@ -477,7 +494,7 @@ export default function App() {
   useGame();
   const [ready, setReady] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false);
-  useEffect(() => { askConnect = () => setConnectOpen(true); return () => { askConnect = () => {}; }; }, []);
+  useEffect(() => { askConnect = () => setConnectOpen(true); void bootAccount(); return () => { askConnect = () => {}; }; }, []);
   useEffect(() => {
     let raf = 0, last = performance.now();
     (async () => {

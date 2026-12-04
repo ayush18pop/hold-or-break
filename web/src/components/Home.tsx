@@ -1,11 +1,11 @@
 'use client';
-/* The home page (design pick A, 29 Nov: the Polymarket-style market grid). One card per live launch: today's question, the
-   chance it breaks, what each side pays, and the pot. A card opens the launch page; Hold/Break open it with that side picked.
-   Data: the backend's GET /markets (every launch in one read, refreshed every 4 s). */
+/* The landing page. Hero (what the game is, the live numbers), this week's launches as cards (design/options:
+   Polymarket-style grid), how a day works. Data: the game server's GET /markets, refreshed every 4 s. */
 import { useEffect, useMemo, useState } from 'react';
-import { fmt$, pct, pc, left } from '@/engine/model';
-import { knownAccount, type ChainConfig } from '@/engine/chain';
+import { fmt$, pc, left } from '@/engine/model';
+import type { ChainConfig } from '@/engine/chain';
 import { userMarkets } from '@/engine/launch';
+import { bootAccount } from '@/engine/session';
 import paths from '@/data/launch-paths.json';
 import { Nav } from './Nav';
 import { ConnectSheet } from './ConnectSheet';
@@ -16,7 +16,7 @@ type Market = {
   closesInHours?: number; settlesInHours?: number; lpsPaid: number; results: ('held' | 'broke' | null)[]; priceUSD: number;
 };
 type Markets = { network: string; launches: Market[] };
-type Filter = 'all' | 'awake' | 'closing' | 'settled';
+type Filter = 'all' | 'open' | 'settled';
 
 const BASE = (process.env.NEXT_PUBLIC_CONFIG_URL || '').replace(/\/config\/?(\?.*)?$/, '');
 const href = (m: Market, side?: 'hold' | 'break') => {
@@ -24,41 +24,43 @@ const href = (m: Market, side?: 'hold' | 'break') => {
   return `/launch?${q}${side ? `&side=${side}` : ''}`;
 };
 const ORDER = { open: 0, paused: 1, closed: 2, over: 3 } as const;
-const awake = (m: Market) => m.phase === 'paused' || (m.chance ?? 0) >= 0.3;
-const closing = (m: Market) => m.phase === 'open' && (m.closesInHours ?? 99) < 6;
 const moveWord = (r: number) => { const p = (r - 1) * 100; return Math.abs(p) < 0.05 ? 'flat' : `${p > 0 ? 'up' : 'down'} ${Math.abs(p) < 9.95 ? Math.abs(p).toFixed(1) : Math.round(Math.abs(p))}%`; };
-const tone = (p: number) => (p >= 0.5 ? 'b' : p <= 0.3 ? 'h' : '');
+const price = (p: number) => (p < 0.01 ? `$${p.toPrecision(3)}` : `$${p.toFixed(4)}`);
 
 function Card({ m }: { m: Market }) {
-  const held = m.results.filter(r => r === 'held').length, broke = m.results.filter(r => r === 'broke').length;
-  if (m.phase === 'over') return (
-    <div className="mk">
-      <div className="mk-r1"><span className="tok">{m.ticker[0]}</span><div className="mk-q"><b><a className="mk-link" href={href(m)}>{m.ticker}&apos;s launch week is over</a></b><span>{m.weekMove ? `${moveWord(m.weekMove)} since launch` : 'Settled'}</span></div>
-        <div className="mk-pc"><b>{held}–{broke}</b><span>held–broke</span></div></div>
-      <div className="mk-days">{m.results.map((r, d) => <i key={d} className={r || ''} />)}</div>
-      <div className="mk-foot"><span>Settled</span><span>LPs earned {fmt$(m.lpsPaid)}</span></div>
-    </div>
-  );
+  if (m.phase === 'over') {
+    const held = m.results.filter(r => r === 'held').length, broke = m.results.filter(r => r === 'broke').length;
+    return (
+      <article className="hx-card is-over">
+        <header><span className="hx-tok">{m.ticker[0]}</span><div><h3><a href={href(m)}>{m.ticker} week over</a></h3><p>{m.weekMove ? `${moveWord(m.weekMove)} since launch` : 'Settled'}</p></div></header>
+        <div className="hx-days" aria-label={`${held} held, ${broke} broke`}>{m.results.map((r, d) => <i key={d} className={r || ''} />)}</div>
+        <footer><span>{held} held · {broke} broke</span><span>LPs earned {fmt$(m.lpsPaid)}</span></footer>
+      </article>
+    );
+  }
   const p = m.chance ?? null, pot = (m.hold ?? 0) + (m.brk ?? 0);
-  const sub = `Day ${m.day + 1} of 7 · ${moveWord(m.move ?? 1)} · ${m.phase === 'open' ? `closes in ${left(m.closesInHours ?? 0)}` : m.phase === 'paused' ? 'outside its range' : `settles in ${left(m.settlesInHours ?? 0)}`}`;
+  const status = m.phase === 'open' ? `Closes in ${left(m.closesInHours ?? 0)}` : m.phase === 'paused' ? 'Outside its band' : `Settles in ${left(m.settlesInHours ?? 0)}`;
   return (
-    <div className="mk">
-      <div className="mk-r1">
-        <span className="tok">{m.ticker[0]}</span>
-        <div className="mk-q"><b><a className="mk-link" href={href(m)}>Will {m.ticker} hold today?</a></b><span>{sub}</span></div>
-        {p != null ? <div className="mk-pc"><b className={tone(p)}>{pc(p)}</b><span>break</span></div>
-          : <div className="mk-pc"><b className={m.inside ? 'h' : 'b'}>{m.inside ? 'In' : 'Out'}</b><span>of range</span></div>}
+    <article className="hx-card">
+      <header>
+        <span className="hx-tok">{m.ticker[0]}</span>
+        <div><h3><a href={href(m)}>Will {m.ticker} hold today?</a></h3><p>Day {m.day + 1} of 7 · {moveWord(m.move ?? 1)} · {status}</p></div>
+      </header>
+      <div className="hx-chance">
+        {p != null ? <><b className={p >= 0.5 ? 'b' : p <= 0.3 ? 'h' : ''}>{pc(p)}</b><span>chance it breaks</span></>
+          : <><b className={m.inside ? 'h' : 'b'}>{m.inside ? 'In' : 'Out'}</b><span>of its band</span></>}
       </div>
-      {p != null && <div className="mk-bar" aria-hidden="true"><i className="h" style={{ flexGrow: Math.max(1 - p, 0.02) }} /><i className="b" style={{ flexGrow: Math.max(p, 0.02) }} /></div>}
-      <div className="mk-btns">
-        {m.phase === 'open' ? <>
-          <a className="mk-b h" href={href(m, 'hold')}>Hold <small>{m.payHold!.toFixed(2)}×</small></a>
-          <a className="mk-b k" href={href(m, 'break')}>Break <small>{(m.brk ?? 0) < 1 ? 'be the first' : m.payBreak!.toFixed(2) + '×'}</small></a>
-        </> : m.phase === 'paused' ? <span className="mk-b off wide">Bets paused · they reopen if it comes back inside</span>
-          : <span className="mk-b off wide">Bets closed · the average till midnight decides</span>}
-      </div>
-      <div className="mk-foot"><span>{pot >= 1 ? `${fmt$(pot)} in today's pot` : 'No bets yet today'}</span><span>{m.lpsPaid >= 1 ? `LPs earned ${fmt$(m.lpsPaid)}` : `$${m.priceUSD < 0.01 ? m.priceUSD.toPrecision(3) : m.priceUSD.toFixed(4)}`}</span></div>
-    </div>
+      {p != null && <div className="hx-bar" aria-hidden="true"><i className="h" style={{ flexGrow: Math.max(1 - p, 0.02) }} /><i className="b" style={{ flexGrow: Math.max(p, 0.02) }} /></div>}
+      {m.phase === 'open' ? (
+        <div className="hx-sides">
+          <a className="hx-side h" href={href(m, 'hold')}><span>Hold</span><small>{m.payHold!.toFixed(2)}×</small></a>
+          <a className="hx-side b" href={href(m, 'break')}><span>Break</span><small>{(m.brk ?? 0) < 1 ? 'be first' : m.payBreak!.toFixed(2) + '×'}</small></a>
+        </div>
+      ) : (
+        <p className="hx-paused">{m.phase === 'paused' ? 'Bets pause outside the band and reopen when it returns.' : 'Bets closed. The average from 18:00 decides.'}</p>
+      )}
+      <footer><span>{pot >= 1 ? `${fmt$(pot)} in today’s pot` : 'No bets yet today'}</span><span>{price(m.priceUSD)}</span></footer>
+    </article>
   );
 }
 
@@ -66,35 +68,31 @@ function Spark() {
   const closes = (paths as { pump: { closes: number[] } }).pump.closes;
   const pts = closes.filter((_, i) => i % 4 === 0);
   const min = Math.min(...pts), max = Math.max(...pts);
-  const w = 640, h = 168;
-  const d = pts.map((v, i) => {
-    const x = (i / (pts.length - 1)) * w;
-    const y = h - 12 - ((v - min) / (max - min)) * (h - 28);
-    return `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
-  }).join(' ');
+  const w = 640, h = 180;
+  const d = pts.map((v, i) => `${i ? 'L' : 'M'}${((i / (pts.length - 1)) * w).toFixed(1)} ${(h - 14 - ((v - min) / (max - min)) * (h - 36)).toFixed(1)}`).join(' ');
   return (
-    <figure className="land-stage">
-      <svg className="hero-spark" viewBox={`0 0 ${w} ${h}`} role="img" aria-label="PANGEA price across its recorded first week">
-        <path d={d} />
-      </svg>
-      <figcaption>PANGEA’s recorded first week. The simulator plays it.</figcaption>
+    <figure className="hx-spark">
+      <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label="PANGEA’s price across its recorded first week"><path d={d} /></svg>
+      <figcaption><b>PANGEA, recorded week one</b><span>The simulator plays it through, one day at a time.</span></figcaption>
     </figure>
   );
 }
 
 export default function Home() {
   const [data, setData] = useState<Markets | null>(null), [fails, setFails] = useState(0), [filter, setFilter] = useState<Filter>('all');
-  const [you, setYou] = useState<string | null>(null), [cfg, setCfg] = useState<ChainConfig | null>(null), [sheet, setSheet] = useState(false);
+  const [cfg, setCfg] = useState<ChainConfig | null>(null), [sheet, setSheet] = useState(false);
   const [extra, setExtra] = useState<Market[]>([]);
+
   useEffect(() => {
-    if (!BASE) return; // no game server configured: the page says so and points at the simulator
+    void bootAccount();
+    if (!BASE) return;
     let on = true;
     const load = async () => { try { const r = await fetch(`${BASE}/markets`); if (!r.ok) throw new Error(); const j = await r.json(); if (on) { setData(j); setFails(0); } } catch { if (on) setFails(f => f + 1); } };
     void load(); const id = setInterval(load, 4000);
-    void knownAccount().then(a => on && setYou(a));
     void fetch(`${BASE}/config`).then(r => r.json()).then(c => on && setCfg(c)).catch(() => {});
     return () => { on = false; clearInterval(id); };
   }, []);
+
   useEffect(() => {
     if (!cfg || !data) return;
     let on = true;
@@ -104,48 +102,86 @@ export default function Home() {
     const id = setInterval(pull, 8000);
     return () => { on = false; clearInterval(id); };
   }, [cfg, data]);
+
   const list = useMemo(() => {
     const seen = new Set((data?.launches || []).map(m => (m.poolId || '').toLowerCase()));
     const more = extra.filter(m => !seen.has((m.poolId || m.which).toLowerCase()));
-    return [...(data?.launches || []), ...more].sort((a, b) => ORDER[a.phase] - ORDER[b.phase] || Number(b.which.startsWith('0x')) - Number(a.which.startsWith('0x')) || (b.chance ?? 0) - (a.chance ?? 0));
+    return [...(data?.launches || []), ...more].sort((a, b) => ORDER[a.phase] - ORDER[b.phase] || (b.chance ?? 0) - (a.chance ?? 0));
   }, [data, extra]);
-  const counts = { all: list.length, awake: list.filter(awake).length, closing: list.filter(closing).length, settled: list.filter(m => m.phase === 'over').length };
-  const shown = list.filter(m => filter === 'all' || (filter === 'awake' ? awake(m) : filter === 'closing' ? closing(m) : m.phase === 'over'));
-  const live = list.filter(m => m.phase !== 'over').length, potToday = list.reduce((a, m) => a + (m.hold ?? 0) + (m.brk ?? 0), 0), lps = list.reduce((a, m) => a + m.lpsPaid, 0);
+  const isOpen = (m: Market) => m.phase === 'open' || m.phase === 'paused';
+  const counts = { all: list.length, open: list.filter(isOpen).length, settled: list.filter(m => m.phase === 'over').length };
+  const shown = list.filter(m => filter === 'all' || (filter === 'open' ? isOpen(m) : m.phase === 'over'));
+  const live = list.filter(m => m.phase !== 'over').length;
+  const potToday = list.reduce((a, m) => a + (m.hold ?? 0) + (m.brk ?? 0), 0);
+  const lps = list.reduce((a, m) => a + m.lpsPaid, 0);
+  const offline = !BASE || fails >= 2;
+
   return (
-    <div className="home wrap">
-      <Nav active="markets" you={you} onConnect={() => setSheet(true)} />
-      <section className="land">
-        <div className="land-copy">
-          <p className="land-kicker">Seven days. One band a day.</p>
+    <div className="hx-page">
+      <Nav active="markets" onConnect={() => setSheet(true)} />
+
+      <section className="hx-hero">
+        <div className="hx-hero-copy">
+          <p className="hx-eyebrow">A 7-day launch game on Unichain Sepolia</p>
           <h1>Will the price hold, or break?</h1>
-          <p>Bet the day. The losing side pays the winners, and 30% pays the people in the pool.</p>
-          <div className="land-acts">
-            <a className="cta n" href="/sim">Play the simulator</a>
-            <a className="land-ghost" href="/new">Initialize a pool</a>
+          <p className="hx-lede">Each day, bet whether a new token’s price stays inside its band. The losing side pays the winners, and 30% goes to the people who fund the pool.</p>
+          <div className="hx-actions">
+            <a className="hx-cta" href="#markets">See this week’s launches</a>
+            <a className="hx-secondary" href="/new">Launch a coin</a>
+            <a className="hx-text" href="/sim">Try the simulator</a>
           </div>
-          {data && (live > 0 || potToday >= 1000 || lps >= 1000) && <div className="hm-stats">
-            {live > 0 && <div><b className="num">{live}</b><span>live</span></div>}
-            {potToday >= 1000 && <div><b className="num">{fmt$(potToday)}</b><span>bet today</span></div>}
-            {lps >= 1000 && <div><b className="num">{fmt$(lps)}</b><span>paid to LPs</span></div>}
-          </div>}
+          {data && (live > 0 || potToday >= 1000 || lps >= 1000) && (
+            <dl className="hx-stats">
+              {live > 0 && <div><dt>Live launches</dt><dd>{live}</dd></div>}
+              {potToday >= 1000 && <div><dt>Bet today</dt><dd>{fmt$(potToday)}</dd></div>}
+              {lps >= 1000 && <div><dt>Paid to LPs</dt><dd>{fmt$(lps)}</dd></div>}
+            </dl>
+          )}
         </div>
         <Spark />
       </section>
-      {data && list.length > 1 && <nav className="hm-chips" aria-label="Filter launches">
-        {(['all', 'awake', 'closing', 'settled'] as Filter[]).filter(f => f === 'all' || counts[f] > 0).map(f => (
-          <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f === 'all' ? `All ${counts.all}` : f === 'awake' ? `Awake ${counts.awake}` : f === 'closing' ? `Closing soon ${counts.closing}` : `Settled ${counts.settled}`}</button>
-        ))}
-      </nav>}
-      {!data ? (!BASE || fails >= 2) ? <div className="hm-off"><b>Live launches are offline right now.</b><span>{BASE ? 'The game server isn’t answering. We keep trying.' : 'This build has no game server.'} You can still play a recorded week.</span><a className="cta n" href="/sim">Play the simulator</a></div>
-          : <p className="hm-wait">Loading the launches…</p>
-        : <div className="hm-grid">{shown.map(m => <Card key={m.which} m={m} />)}</div>}
-      <ConnectSheet open={sheet} cfg={cfg} onClose={() => setSheet(false)} onConnected={a => { setYou(a); setSheet(false); }} />
-      <section className="hm-how" aria-label="How it works">
-        <div><b>1 · Pick a side.</b> <span className="sideH">Hold</span>: the price stays inside today&apos;s range. <span className="sideB">Break</span>: it leaves.</div>
-        <div><b>2 · Bet before 18:00.</b> Bets pause while the price is outside the range.</div>
-        <div><b>3 · 18:00–24:00 decides.</b> The average price settles it. Winners split the losing side; 30% goes to LPs.</div>
+
+      <section id="markets" className="hx-markets" aria-label="This week’s launches">
+        <div className="hx-markets-h">
+          <div>
+            <h2>This week’s launches</h2>
+            <p>Pick a day, pick a side, bet before 18:00.</p>
+          </div>
+          {data && list.length > 1 && (
+            <div className="hx-filters" role="group" aria-label="Filter launches">
+              {(['all', 'open', 'settled'] as Filter[]).filter(f => f === 'all' || counts[f] > 0).map(f => (
+                <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                  {f === 'all' ? 'All' : f === 'open' ? 'Open' : 'Settled'} <span>{counts[f]}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {!data && offline && (
+          <div className="hx-offline">
+            <b>Live launches are offline right now.</b>
+            <p>{BASE ? 'The game server isn’t answering. We keep trying.' : 'This build has no game server connected.'} A recorded week still plays in the simulator.</p>
+            <a className="hx-cta" href="/sim">Open the simulator</a>
+          </div>
+        )}
+        {!data && !offline && <p className="hx-muted">Loading the launches…</p>}
+        {data && shown.length === 0 && <p className="hx-muted">No launches match this filter.</p>}
+        {data && shown.length > 0 && <div className="hx-grid">{shown.map(m => <Card key={m.which} m={m} />)}</div>}
       </section>
+
+      <section className="hx-how" aria-label="How a day works">
+        <div><span>1</span><h3>Pick a side</h3><p><b className="h">Hold</b> if the price stays inside today’s band. <b className="b">Break</b> if it leaves.</p></div>
+        <div><span>2</span><h3>Bet before 18:00</h3><p>Bets pause while the price is outside the band, and reopen when it comes back.</p></div>
+        <div><span>3</span><h3>Watch 18:00 to midnight</h3><p>The average price decides. Winners split the losing side; 30% goes to the pool’s LPs.</p></div>
+      </section>
+
+      <footer className="hx-foot">
+        <span>Hold or Break · test network, no real money</span>
+        <span>Unichain Sepolia</span>
+      </footer>
+
+      <ConnectSheet open={sheet} cfg={cfg} onClose={() => setSheet(false)} onConnected={() => setSheet(false)} />
     </div>
   );
 }
