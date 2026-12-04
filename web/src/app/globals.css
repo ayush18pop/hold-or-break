@@ -489,3 +489,31 @@ html[data-look=D] .cs-sheet{background:rgba(14,19,27,.92);-webkit-backdrop-filte
   .land-copy h1{font-size:32px}
   .nc-leg b,.nc-leg input{font-size:22px}
 }
+
+/* connect sheet: the wallet list (one tap per installed wallet) */
+.cs-list{display:flex;flex-direction:column;gap:8px}
+.cs-pick{width:100%;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.cs-pick:hover{border-color:var(--line2)}
+.cs-pick:disabled{cursor:wait;opacity:.7}
+.cs-ico{width:36px;height:36px;border-radius:10px;flex:none;object-fit:contain}
+.cs-none{display:flex;flex-direction:column;gap:10px}
+.cs-installs{display:flex;gap:16px;flex-wrap:wrap}
+.cs-quiet-link{font:600 13px var(--f-body);color:var(--text);text-decoration:underline;text-underline-offset:3px}
+
+/* home: the notice when the live launches can't load (a recorded week is always there) */
+.hm-off{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--card);max-width:520px}
+.hm-off b{font:700 16px var(--f-head)}
+.hm-off span{font-size:14px;color:var(--muted)}
+.hm-off .cta{width:auto;padding:0 18px;margin-top:4px}
+
+/* phone: the pool form's columns can't widen past the screen; the demo's jump menu is a laptop control */
+.nc-fields,.nc-legs{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.nc-fields input,.nc-leg input{min-width:0;width:100%}
+@media (max-width:900px){.demo select{display:none}}
+
+/* phone: the hero stacks above the chart (the two-column grid squeezed the copy to one word a line) */
+@media (max-width:900px){
+  .land{grid-template-columns:minmax(0,1fr);gap:16px;padding:8px 0 20px}
+  .land-copy h1{font-size:34px;max-width:none}
+  .land-copy p{max-width:none}
+}

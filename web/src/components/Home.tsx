@@ -87,7 +87,7 @@ export default function Home() {
   const [you, setYou] = useState<string | null>(null), [cfg, setCfg] = useState<ChainConfig | null>(null), [sheet, setSheet] = useState(false);
   const [extra, setExtra] = useState<Market[]>([]);
   useEffect(() => {
-    if (!BASE) { location.replace('/sim'); return; } // no public config: the simulator is the product
+    if (!BASE) return; // no game server configured: the page says so and points at the simulator
     let on = true;
     const load = async () => { try { const r = await fetch(`${BASE}/markets`); if (!r.ok) throw new Error(); const j = await r.json(); if (on) { setData(j); setFails(0); } } catch { if (on) setFails(f => f + 1); } };
     void load(); const id = setInterval(load, 4000);
@@ -137,7 +137,8 @@ export default function Home() {
           <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f === 'all' ? `All ${counts.all}` : f === 'awake' ? `Awake ${counts.awake}` : f === 'closing' ? `Closing soon ${counts.closing}` : `Settled ${counts.settled}`}</button>
         ))}
       </nav>}
-      {!data ? <p className="hm-wait">{fails >= 2 ? "Can't reach the game server. Retrying…" : 'Loading the launches…'}</p>
+      {!data ? (!BASE || fails >= 2) ? <div className="hm-off"><b>Live launches are offline right now.</b><span>{BASE ? 'The game server isn’t answering. We keep trying.' : 'This build has no game server.'} You can still play a recorded week.</span><a className="cta n" href="/sim">Play the simulator</a></div>
+          : <p className="hm-wait">Loading the launches…</p>
         : <div className="hm-grid">{shown.map(m => <Card key={m.which} m={m} />)}</div>}
       <ConnectSheet open={sheet} cfg={cfg} onClose={() => setSheet(false)} onConnected={a => { setYou(a); setSheet(false); }} />
       <section className="hm-how" aria-label="How it works">

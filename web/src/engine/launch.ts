@@ -1,3 +1,4 @@
+import { activeProvider, walletName } from './wallets';
 /* Launch a coin on the contracts already deployed. No new Solidity.
    The wallet deploys one FaucetToken (the compiled bytecode), mints the token side, initialises a v4 pool
    with the existing hook (that starts the week), adds full-range liquidity through the existing router,
@@ -55,16 +56,9 @@ export type UserMarket = {
 };
 
 type Eth = { request(a: { method: string; params?: unknown[] }): Promise<unknown>; isRabby?: boolean; isMetaMask?: boolean; isCoinbaseWallet?: boolean };
-const provider = () => (globalThis as { ethereum?: Eth }).ethereum;
+const provider = () => activeProvider() as Eth | undefined;
 
-export function walletLabel() {
-  const e = provider();
-  if (!e) return 'Wallet';
-  if (e.isRabby) return 'Rabby';
-  if (e.isCoinbaseWallet) return 'Coinbase';
-  if (e.isMetaMask) return 'MetaMask';
-  return 'Browser wallet';
-}
+export function walletLabel() { return walletName(); }
 
 export async function rpc(url: string, method: string, params: unknown[]) {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) });

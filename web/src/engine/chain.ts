@@ -5,6 +5,7 @@
    - the local demo (demo/serve.mjs) keeps "you" unlocked on anvil, so there is no wallet prompt;
    - on a public chain the connected wallet signs (window.ethereum). */
 import { keccak256, encodePacked, toHex } from 'viem';
+import { activeProvider, choose as pickWallet, restoreWallet, type Wallet } from './wallets';
 import { S, SC, CH, setChain, setPoolLiq, sc, marks, settleDay, toast, emit, fmt$, dayOf, day, state, DAY, BETS_CLOSE, H_END, TEAM_DAY, BREAK_CAP, type ChainView, type Pots } from './model';
 
 export type ChainConfig = {
@@ -133,7 +134,7 @@ export async function chainStart(cfg: ChainConfig) {
       const [r] = await rpc([['eth_sendTransaction', [{ from: cfg.you, to, data, gas: '0x4c4b40' }]]]);
       return r.error ? { error: r.error.message } : { hash: r.result };
     }
-    const eth = (globalThis as any).ethereum; if (!eth) return { error: 'No wallet found.' };
+    const eth = activeProvider(); if (!eth) return { error: 'No wallet found.' };
     // our own gas limit, with room: a call that crosses one of the hook's time boundaries (18:00, midnight) between the estimate and
     // its block does more work (the keeper hit the same thing); wallets that estimate exactly would run out of gas
     const [est] = await rpc([['eth_estimateGas', [{ from: cfg.you, to, data }]]]);
@@ -284,14 +285,20 @@ export async function chainStart(cfg: ChainConfig) {
 export const chainOn = () => !!CH;
 
 /* ---------- the wallet (public chain): connect, switch network ---------- */
-const eth = () => (globalThis as any).ethereum as undefined | { request(a: { method: string; params?: unknown[] }): Promise<any> };
-export const hasWallet = () => !!eth();
-/** The account the wallet already shares with this site, without a prompt. */
-export async function knownAccount(): Promise<string | null> { const e = eth(); if (!e) return null; try { const a = await e.request({ method: 'eth_accounts' }); return a?.[0] || null; } catch { return null; } }
-export async function connectWallet(cfg: ChainConfig): Promise<string | null> {
-  const e = eth(); if (!e) return null;
+export { discoverWallets, restoreWallet, listWallets, type Wallet } from './wallets';
+/** Whether any wallet is visible yet (the picker lists them; this is for the first render). */
+export const hasWallet = () => !!activeProvider();
+/** The account the picked wallet already shares with this site, without a prompt. */
+export async function knownAccount(): Promise<string | null> {
+  const e = (await restoreWallet()) ?? activeProvider(); if (!e) return null;
+  try { const a = await e.request({ method: 'eth_accounts' }); return a?.[0] || null; } catch { return null; }
+}
+/** Ask the picked wallet for accounts and switch it to this deploy's chain (adding the chain when the wallet lacks it). */
+export async function connectWallet(cfg: ChainConfig | null, w?: Wallet): Promise<string | null> {
+  if (w) pickWallet(w);
+  const e = activeProvider(); if (!e) return null;
   const [acct] = await e.request({ method: 'eth_requestAccounts' });
-  if (cfg.chainId) {
+  if (cfg?.chainId) {
     const id = '0x' + cfg.chainId.toString(16);
     try { await e.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: id }] }); }
     catch (err: any) {
