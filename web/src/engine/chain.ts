@@ -204,8 +204,8 @@ export async function chainStart(cfg: ChainConfig) {
     return (busy = (async () => {
       try {
         const [bn] = await rpc([['eth_blockNumber', []]]); const n = parseInt(bn.result, 16), tag = '0x' + n.toString(16), from = '0x' + (seen + 1).toString(16);
-        // logs from the deploy block on, at most 5,000 blocks a read (public RPCs refuse wider ranges): a late visitor catches up over a few polls
-        const upTo = Math.min(n, seen + 5000), toTag = '0x' + upTo.toString(16);
+        // logs from the deploy block on, at most 900 blocks a read (this RPC refuses ranges over 1,000): a late visitor catches up over a few polls
+        const upTo = Math.min(n, seen + 900), toTag = '0x' + upTo.toString(16);
         const need: number[] = []; for (let d = 0; d < 7; d++) if (!days[d] || !days[d]!.hasEnd) need.push(d); // all unfinished days: a reload late in the week needs them all
         const r = await rpc([
           ['eth_getBlockByNumber', [tag, false]], call(dep.hook, enc(SEL.clocks, pid), tag), call(dep.hook, enc(SEL.spot, pid), tag), call(dep.hook, enc(SEL.isInside, pid), tag),

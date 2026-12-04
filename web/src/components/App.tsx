@@ -6,7 +6,17 @@ import {
   setPlaying, setSpeed, placeBet, addLP, goNext, nextLabel, closeAll, closeToast, toast, readTable, fmt$, pct, pc, fairX, clock, left, esc,
   DAY, BETS_CLOSE, H_END, TEAM_DAY, LP_CUT, BREAK_CAP, POOL_LIQ, type Side, type Role,
 } from '@/engine/model';
-import { chainStart, short, knownAccount, connectWallet, hasWallet, ZERO, type ChainConfig } from '@/engine/chain';
+import { chainStart, knownAccount, short, ZERO, type ChainConfig } from '@/engine/chain';
+import { configForPool } from '@/engine/launch';
+import { ConnectSheet } from './ConnectSheet';
+
+let askConnect = () => {};
+function stubScenario(which: string, ticker: string) {
+  if (SC[which]) return;
+  const closes = Array.from({ length: 169 }, () => 1);
+  const vols = Array.from({ length: 168 }, () => 0);
+  SC[which] = { ticker, quote: 'USDC', closes, vols, fTotal: 0, seed: 1, created: '', pool: '', ratio: closes.slice(), cum: vols.map(() => 0), tot: 1, ev: [], marks: [] };
+}
 
 let CFG: ChainConfig | null = null; // the public chain's config, kept for Connect and the faucet
 
@@ -56,7 +66,12 @@ function Header() {
   const pick = (k: string) => { if (k === S.sc) return; const t = S.ended ? null : S.t, pl = S.playing; S.sc = k; restart(t ?? openCase()); if (t != null) { S.playing = pl; emit(); } resetChartScale(); };
   return (
     <header>
-      <a className="logo" href={CFG ? '/' : '/launch'} aria-label="Hold or Break: all launches"><i />Hold or Break</a>
+      <a className="logo" href="/" aria-label="Hold or Break, markets"><i />Hold or Break</a>
+      <nav className="site-links slim" aria-label="Site">
+        <a href="/">Markets</a>
+        <a href="/sim" aria-current={typeof location !== 'undefined' && location.pathname === '/sim' ? 'page' : undefined}>Simulator</a>
+        <a href="/new">New pool</a>
+      </nav>
       <nav className="rail" id="rail" aria-label="Live launches">
         {L && L.filter(l => l.which !== S.sc).length > 0 && rows.length === 1 ? L.map(l => {
           if (l.which !== S.sc) { const n = dayNo(l.start); return <a key={l.which} className="lchip" href={`?launch=${l.which}`}><b>{l.ticker}</b><span className="x num">{n > 7 ? 'Week over' : `D${Math.max(1, n)}`}</span></a>; }
@@ -80,14 +95,10 @@ function Header() {
 
 /* ---------- wallet: the local demo's account, or Connect / the faucet on a public chain ---------- */
 const readOnly = () => !!(CFG && CH && CH.you === ZERO);
-async function connect(setBusy: (s: string) => void) {
-  if (!hasWallet()) { toast('Install a wallet (MetaMask, Rabby) to bet. You can watch without one.', 'var(--text)'); return; }
-  setBusy('Connecting…'); try { if (await connectWallet(CFG!)) location.reload(); } catch { toast('Not connected.', 'var(--text)'); } setBusy('');
-}
 function Wallet() {
   useGame();
   const [busy, setBusy] = useState('');
-  if (readOnly()) return <button className="wallet connect" disabled={!!busy} onClick={() => connect(setBusy)}>{busy || 'Connect wallet'}</button>;
+  if (readOnly()) return <button className="wallet connect" onClick={() => askConnect()}>Connect</button>;
   const faucet = CFG?.faucet && CH && S.bal < 1;
   return (
     <div className="wallet"><span className="dot" /><span className="w">{S.wallet} ·</span><span key={S.balBump} className={`num v${S.balBump ? ' bump' : ''}`} id="bal">{fmt$(S.bal)}</span>
@@ -233,7 +244,7 @@ function MyBets() {
     </div>
   );
 }
-function ConnectCTA({ where }: { where: string }) { const [busy, setBusy] = useState(''); return <button className={`cta ${S.role !== 'trader' || S.side === 'hold' ? 'h' : 'b'}`} id={`go-${where}`} disabled={!!busy} onClick={() => connect(setBusy)}>{busy || `Connect wallet to ${S.role === 'lp' ? 'add liquidity' : S.role === 'team' ? 'sponsor' : 'bet'}`}</button>; }
+function ConnectCTA({ where }: { where: string }) { return <button className={`cta ${S.role !== 'trader' || S.side === 'hold' ? 'h' : 'b'}`} id={`go-${where}`} onClick={() => askConnect()}>{`Connect wallet to ${S.role === 'lp' ? 'add liquidity' : S.role === 'team' ? 'sponsor' : 'bet'}`}</button>; }
 function Slip({ where }: { where: 'desk' | 'sheet' }) {
   useGame();
   const g = <>{where === 'sheet' && <div className="grab" />}<Roles /><ClaimBar /></>, d = dayOf(S.t), o = day(d, S.t), st = state(S.t), h = S.t - d * DAY, s = sc();
@@ -465,30 +476,54 @@ function Toasts() {
 export default function App() {
   useGame();
   const [ready, setReady] = useState(false);
+  const [connectOpen, setConnectOpen] = useState(false);
+  useEffect(() => { askConnect = () => setConnectOpen(true); return () => { askConnect = () => {}; }; }, []);
   useEffect(() => {
     let raf = 0, last = performance.now();
     (async () => {
       const QP = new URLSearchParams(location.search), base = process.env.NEXT_PUBLIC_CONFIG_URL, lq = QP.get('launch');
+      const sim = location.pathname === '/sim';
+      const poolQ = QP.get('pool');
       const remote = base && lq ? `${base}${base.includes('?') ? '&' : '?'}launch=${encodeURIComponent(lq)}` : base;
-      if (!QP.has('offline')) {
+      let poolMiss = false;
+      if (!QP.has('offline') && !sim) {
         try {
-          const r = await fetch(remote || '/chain/config');
-          if (r.ok) {
-            const cfg = (await r.json()) as ChainConfig;
-            if (remote) { CFG = cfg; cfg.you = (await knownAccount()) || ZERO; } // public chain: your wallet signs; read-only until you connect
-            await chainStart({ ...cfg, unlocked: cfg.unlocked ?? !remote, drivable: cfg.drivable ?? !remote });
+          if (poolQ) {
+            poolMiss = true;
+            if (base && /^0x[0-9a-fA-F]{64}$/.test(poolQ)) {
+              const r = await fetch(base);
+              if (r.ok) {
+                const cfg = (await r.json()) as ChainConfig;
+                CFG = cfg;
+                cfg.you = (await knownAccount()) || ZERO;
+                const built = await configForPool(cfg, poolQ as `0x${string}`);
+                stubScenario(built.which, built.ticker);
+                await chainStart({ ...built, you: cfg.you, unlocked: false, drivable: false });
+                poolMiss = false;
+              }
+            }
+            if (poolMiss) setTimeout(() => toast('That coin is not on this market.', 'var(--text)'), 400);
+          } else {
+            const r = await fetch(remote || '/chain/config');
+            if (r.ok) {
+              const cfg = (await r.json()) as ChainConfig;
+              if (remote) { CFG = cfg; cfg.you = (await knownAccount()) || ZERO; }
+              await chainStart({ ...cfg, unlocked: cfg.unlocked ?? !remote, drivable: cfg.drivable ?? !remote });
+            }
           }
-        } catch { /* no chain: the offline replay */ }
-        if (!CH && remote) setTimeout(() => toast("Can't reach the game server. Showing a replay of a real launch week.", 'var(--text)'), 400);
+        } catch {
+          if (poolQ) { poolMiss = true; setTimeout(() => toast('That coin is not on this market.', 'var(--text)'), 400); }
+        }
+        if (!CH && remote && !poolQ) setTimeout(() => toast("Can't reach the game server. Showing a replay of a real launch week.", 'var(--text)'), 400);
       }
-      if (!CH && QP.get('sc') && SC[QP.get('sc')!]) S.sc = QP.get('sc')!;
+      if (!CH && !poolMiss && QP.get('sc') && SC[QP.get('sc')!]) S.sc = QP.get('sc')!;
       if (CH) { restart(CH.t); S.playing = CH.playing; const sd = QP.get('side'); if (sd === 'hold' || sd === 'break') { S.side = sd; S.role = 'trader'; } } // a home card's Hold/Break
-      else {
+      else if (!poolMiss) {
         const CASE: Record<string, string> = { awake: 'awake morning', open: 'bets open', paused: 'bets paused', final: 'final 6 hours', wild: 'wild day settles', over: 'Week over', sheet: 'awake morning' };
         const q = CASE[QP.get('case') || ''], c = q && cases().find(([l]) => l.includes(q));
         restart(c ? c[1] : openCase()); if (QP.has('pause') && !S.ended) S.playing = false;
         if (QP.get('case') === 'sheet') { S.side = 'break'; S.mine.unshift({ t: S.t, day: dayOf(S.t), side: 'hold', amt: 50 }); S.bal -= 50; if (innerWidth <= 900) S.sheet = true; }
-      }
+      } else S.playing = false;
       setReady(true); emit();
       const loop = (now: number) => { const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; frame(dt, now); raf = requestAnimationFrame(loop); };
       raf = requestAnimationFrame(loop);
@@ -533,6 +568,7 @@ export default function App() {
       {ready && <Result />}
       {ready && <Info />}
       <Toasts />
+      <ConnectSheet open={connectOpen} cfg={CFG} onClose={() => setConnectOpen(false)} onConnected={() => location.reload()} />
     </>
   );
 }

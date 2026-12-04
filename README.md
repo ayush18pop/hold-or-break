@@ -82,14 +82,18 @@ The hook address is mined with CREATE2 for exactly two flags (`AFTER_INITIALIZE_
 |---|---|
 | <img src="docs/img/liquidity.png" width="360" alt="Add liquidity: earnings from bets and swap fees"> | <img src="docs/img/sponsor.png" width="360" alt="Sponsor Hold: the team puts $5,000 a day on Hold"> |
 
-<sub>All shots are live on the local fork, day 1: AXIS is open for bets; PANGEA and vAPI have left their bands, so their bets are paused.</sub>
+| Home | New pool |
+|---|---|
+| ![Markets, with the recorded week drawn once](docs/img/home-land.png) | ![Initialize a pool: test USDC on one side, the new token on the other](docs/img/new-coin.png) |
+
+<sub>The first four shots are the local fork on day 1: AXIS is open for bets; PANGEA and vAPI have left their bands. Home and New pool below are the running app. Initializing a pool does not change the contracts: the wallet deploys a faucet token, opens a Uniswap v4 pool with the existing hook, and deposits test USDC plus the new token.</sub>
 
 ## Repo layout
 
 ```
 contracts/   Foundry: HoldOrBreakHook, HoldOrBreakMarket, BandMath, FaucetToken; tests; deploy scripts; abi/ and deployments/
 backend/     keeper.mjs, service.mjs, fork.sh (local fork), serve.mjs + driver.mjs (time-warp demo), week-report.mjs
-web/         Next.js app: / (market grid) and /launch?launch=pump|close|calm
+web/         Next.js app: / (markets), /sim (the same view on a recorded week), /new (initialize a pool), /launch?launch=pump|close|calm or ?pool=
 design/      prototype, design notes, and launch-paths.json (the three real launch weeks the keeper replays)
 backtest/    Python backtests over real Base launches
 docs/        briefs/ (workstream briefs and CHANGES.md, the interface log), images, older PRD and descriptions

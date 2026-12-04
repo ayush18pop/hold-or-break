@@ -4,10 +4,14 @@
    Data: the backend's GET /markets (every launch in one read, refreshed every 4 s). */
 import { useEffect, useMemo, useState } from 'react';
 import { fmt$, pct, pc, left } from '@/engine/model';
-import { knownAccount, connectWallet, hasWallet, short, type ChainConfig } from '@/engine/chain';
+import { knownAccount, type ChainConfig } from '@/engine/chain';
+import { userMarkets } from '@/engine/launch';
+import paths from '@/data/launch-paths.json';
+import { Nav } from './Nav';
+import { ConnectSheet } from './ConnectSheet';
 
 type Market = {
-  which: string; ticker: string; day: number; hod: number; phase: 'open' | 'paused' | 'closed' | 'over';
+  which: string; ticker: string; poolId?: string; day: number; hod: number; phase: 'open' | 'paused' | 'closed' | 'over';
   move?: number; weekMove?: number; inside?: boolean; chance?: number | null; hold?: number; brk?: number; payHold?: number; payBreak?: number;
   closesInHours?: number; settlesInHours?: number; lpsPaid: number; results: ('held' | 'broke' | null)[]; priceUSD: number;
 };
@@ -15,7 +19,10 @@ type Markets = { network: string; launches: Market[] };
 type Filter = 'all' | 'awake' | 'closing' | 'settled';
 
 const BASE = (process.env.NEXT_PUBLIC_CONFIG_URL || '').replace(/\/config\/?(\?.*)?$/, '');
-const href = (m: Market, side?: 'hold' | 'break') => `/launch?launch=${m.which}${side ? `&side=${side}` : ''}`;
+const href = (m: Market, side?: 'hold' | 'break') => {
+  const q = m.which.startsWith('0x') ? `pool=${m.which}` : `launch=${m.which}`;
+  return `/launch?${q}${side ? `&side=${side}` : ''}`;
+};
 const ORDER = { open: 0, paused: 1, closed: 2, over: 3 } as const;
 const awake = (m: Market) => m.phase === 'paused' || (m.chance ?? 0) >= 0.3;
 const closing = (m: Market) => m.phase === 'open' && (m.closesInHours ?? 99) < 6;
@@ -55,11 +62,32 @@ function Card({ m }: { m: Market }) {
   );
 }
 
+function Spark() {
+  const closes = (paths as { pump: { closes: number[] } }).pump.closes;
+  const pts = closes.filter((_, i) => i % 4 === 0);
+  const min = Math.min(...pts), max = Math.max(...pts);
+  const w = 640, h = 168;
+  const d = pts.map((v, i) => {
+    const x = (i / (pts.length - 1)) * w;
+    const y = h - 12 - ((v - min) / (max - min)) * (h - 28);
+    return `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
+  }).join(' ');
+  return (
+    <figure className="land-stage">
+      <svg className="hero-spark" viewBox={`0 0 ${w} ${h}`} role="img" aria-label="PANGEA price across its recorded first week">
+        <path d={d} />
+      </svg>
+      <figcaption>PANGEA’s recorded first week. The simulator plays it.</figcaption>
+    </figure>
+  );
+}
+
 export default function Home() {
   const [data, setData] = useState<Markets | null>(null), [fails, setFails] = useState(0), [filter, setFilter] = useState<Filter>('all');
-  const [you, setYou] = useState<string | null>(null), [cfg, setCfg] = useState<ChainConfig | null>(null), [busy, setBusy] = useState(false);
+  const [you, setYou] = useState<string | null>(null), [cfg, setCfg] = useState<ChainConfig | null>(null), [sheet, setSheet] = useState(false);
+  const [extra, setExtra] = useState<Market[]>([]);
   useEffect(() => {
-    if (!BASE) { location.replace('/launch'); return; } // the local time-warp demo has one launch: go straight to it
+    if (!BASE) { location.replace('/sim'); return; } // no public config: the simulator is the product
     let on = true;
     const load = async () => { try { const r = await fetch(`${BASE}/markets`); if (!r.ok) throw new Error(); const j = await r.json(); if (on) { setData(j); setFails(0); } } catch { if (on) setFails(f => f + 1); } };
     void load(); const id = setInterval(load, 4000);
@@ -67,32 +95,42 @@ export default function Home() {
     void fetch(`${BASE}/config`).then(r => r.json()).then(c => on && setCfg(c)).catch(() => {});
     return () => { on = false; clearInterval(id); };
   }, []);
-  const list = useMemo(() => [...(data?.launches || [])].sort((a, b) => ORDER[a.phase] - ORDER[b.phase] || (b.chance ?? 0) - (a.chance ?? 0)), [data]);
+  useEffect(() => {
+    if (!cfg || !data) return;
+    let on = true;
+    const known = new Set((data.launches || []).map(m => (m.poolId || '').toLowerCase()));
+    const pull = () => userMarkets(cfg, known).then(rows => { if (on) setExtra(rows); }).catch(() => {});
+    void pull();
+    const id = setInterval(pull, 8000);
+    return () => { on = false; clearInterval(id); };
+  }, [cfg, data]);
+  const list = useMemo(() => {
+    const seen = new Set((data?.launches || []).map(m => (m.poolId || '').toLowerCase()));
+    const more = extra.filter(m => !seen.has((m.poolId || m.which).toLowerCase()));
+    return [...(data?.launches || []), ...more].sort((a, b) => ORDER[a.phase] - ORDER[b.phase] || Number(b.which.startsWith('0x')) - Number(a.which.startsWith('0x')) || (b.chance ?? 0) - (a.chance ?? 0));
+  }, [data, extra]);
   const counts = { all: list.length, awake: list.filter(awake).length, closing: list.filter(closing).length, settled: list.filter(m => m.phase === 'over').length };
   const shown = list.filter(m => filter === 'all' || (filter === 'awake' ? awake(m) : filter === 'closing' ? closing(m) : m.phase === 'over'));
   const live = list.filter(m => m.phase !== 'over').length, potToday = list.reduce((a, m) => a + (m.hold ?? 0) + (m.brk ?? 0), 0), lps = list.reduce((a, m) => a + m.lpsPaid, 0);
-  const connect = async () => {
-    if (!hasWallet()) { alert('Install a wallet (MetaMask, Rabby) to bet. You can watch without one.'); return; }
-    setBusy(true); try { setYou(await connectWallet(cfg!)); } catch { /* refused */ } setBusy(false);
-  };
   return (
     <div className="home wrap">
-      <header className="hm-top">
-        <a className="logo" href="/"><i />Hold or Break</a>
-        <span className="sp" />
-        {you ? <span className="wallet"><span className="dot" />{short(you)}</span>
-          : <button className="wallet connect" disabled={busy || !cfg} onClick={connect}>{busy ? 'Connecting…' : 'Connect wallet'}</button>}
-      </header>
-      <section className="hm-hero">
-        <div>
-          <h1>Will today&apos;s price hold or break?</h1>
-          <p>Every new token gets seven daily rounds. Bet whether its price stays in today&apos;s range. The losing side pays the winners, and 30% goes to the people who provide its liquidity.</p>
+      <Nav active="markets" you={you} onConnect={() => setSheet(true)} />
+      <section className="land">
+        <div className="land-copy">
+          <p className="land-kicker">Seven days. One band a day.</p>
+          <h1>Will the price hold, or break?</h1>
+          <p>Bet the day. The losing side pays the winners, and 30% pays the people in the pool.</p>
+          <div className="land-acts">
+            <a className="cta n" href="/sim">Play the simulator</a>
+            <a className="land-ghost" href="/new">Initialize a pool</a>
+          </div>
+          {data && (live > 0 || potToday >= 1000 || lps >= 1000) && <div className="hm-stats">
+            {live > 0 && <div><b className="num">{live}</b><span>live</span></div>}
+            {potToday >= 1000 && <div><b className="num">{fmt$(potToday)}</b><span>bet today</span></div>}
+            {lps >= 1000 && <div><b className="num">{fmt$(lps)}</b><span>paid to LPs</span></div>}
+          </div>}
         </div>
-        {data && <div className="hm-stats">
-          <div><b className="num">{live}</b><span>launch{live === 1 ? '' : 'es'} live</span></div>
-          {potToday >= 1000 && <div><b className="num">{fmt$(potToday)}</b><span>bet today</span></div>}
-          {lps >= 1000 && <div><b className="num">{fmt$(lps)}</b><span>paid to LPs</span></div>}
-        </div>}
+        <Spark />
       </section>
       {data && list.length > 1 && <nav className="hm-chips" aria-label="Filter launches">
         {(['all', 'awake', 'closing', 'settled'] as Filter[]).filter(f => f === 'all' || counts[f] > 0).map(f => (
@@ -101,6 +139,7 @@ export default function Home() {
       </nav>}
       {!data ? <p className="hm-wait">{fails >= 2 ? "Can't reach the game server. Retrying…" : 'Loading the launches…'}</p>
         : <div className="hm-grid">{shown.map(m => <Card key={m.which} m={m} />)}</div>}
+      <ConnectSheet open={sheet} cfg={cfg} onClose={() => setSheet(false)} onConnected={a => { setYou(a); setSheet(false); }} />
       <section className="hm-how" aria-label="How it works">
         <div><b>1 · Pick a side.</b> <span className="sideH">Hold</span>: the price stays inside today&apos;s range. <span className="sideB">Break</span>: it leaves.</div>
         <div><b>2 · Bet before 18:00.</b> Bets pause while the price is outside the range.</div>
