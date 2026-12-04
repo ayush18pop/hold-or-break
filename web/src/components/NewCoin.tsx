@@ -169,7 +169,7 @@ export default function NewCoin() {
         </div>
         <aside className="np7-prev" aria-label="Preview of your market">
           <p className="lbl">{phase === 'live' ? 'Your market' : 'Preview'}</p>
-          <MarketCard m={preview} path={{ day: 0, pts: [[0, 1], [0.2, 1]], lo: 0.98, hi: 1.02 }} preview />
+          <MarketCard m={preview} path={{ day: 0, pts: [[0, 1], [24, 1]], lo: 0.98, hi: 1.02 }} preview />
           <p className="hx-muted hx-small">This is the card people see on Markets. Odds fill in as bets arrive.</p>
         </aside>
       </main>

@@ -68,7 +68,7 @@ export function Settle() {
           <div className="k num"><span><b>{fmt$((1 - LP_CUT) * lose)}</b> to {held ? 'Hold' : 'Break'} bettors</span><span><b>{fmt$(LP_CUT * lose)}</b> to LPs</span></div>
         </div>}
         {had ? <div className={`you7 ${net >= 0 ? 'up' : 'dn'}`}><span>You</span><b className="num"><CountUp to={net} sign /></b></div>
-          : <p className="rwhy">You had no bet on this day.</p>}
+          : d < 6 ? <p className="rwhy">Day {d + 2} is open · bets close at 18:00.</p> : null}
         {won && !RM() && <div className="cf7" aria-hidden="true">{BITS.map((b, i) => <i key={i} style={{ ['--x' as string]: `${b.x}px`, ['--y' as string]: `${b.y}px`, ['--r' as string]: `${b.r}deg`, animationDelay: `${900 + b.d}ms` }} />)}</div>}
         <div className="acts">
           {claim ? <button className="cta h" disabled={CH!.claiming} onClick={async () => { await CH!.claimAll!(); close(); }}>{CH!.claiming ? 'Claiming…' : 'Claim'}</button>

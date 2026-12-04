@@ -173,7 +173,7 @@ canvas{display:block;width:100%;height:100%;touch-action:pan-y}
 .cta:disabled{background:var(--raised);color:var(--muted);cursor:not-allowed}
 .cta.done{background:var(--raised);color:var(--text)}
 .note{font-size:12px;color:var(--muted)}
-.note.err{color:var(--brk)}
+.note.err{color:var(--err)}
 .note:empty{display:none}
 .pos{display:flex;flex-direction:column;gap:6px}
 .pos .it{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:8px 10px;border-radius:10px;background:var(--raised)}
@@ -528,7 +528,7 @@ html[data-look=D] .cs-sheet{background:rgba(14,19,27,.92);-webkit-backdrop-filte
 .hx-links a:hover{color:var(--text)}
 .hx-links a[aria-current=page]{color:var(--text);background:var(--raised)}
 .hx-grow{flex:1}
-.hx-connect{height:38px;padding:0 16px;border-radius:999px;background:var(--text);color:var(--page);font:700 14px var(--f-body)}
+.hx-connect{height:36px;white-space:nowrap;padding:0 16px;border-radius:999px;background:var(--text);color:var(--page);font:700 14px var(--f-body)}
 .hx-connect:hover{opacity:.92}
 .hx-wallet{position:relative}
 .hx-acct{height:38px;padding:0 14px;border-radius:999px;background:var(--card);border:1px solid var(--line2);display:inline-flex;align-items:center;gap:8px;font:600 14px var(--f-body);color:var(--text);font-variant-numeric:tabular-nums}
@@ -551,7 +551,7 @@ html[data-look=D] .cs-sheet{background:rgba(14,19,27,.92);-webkit-backdrop-filte
 .hx-lede{margin:12px 0 0;font-size:16px;line-height:1.55;color:var(--muted);max-width:52ch}
 .hx-muted{color:var(--muted);font-size:14px;margin:0}
 .hx-small{font-size:13px}
-.hx-err{color:var(--brk);font-size:14px;margin:10px 0 0}
+.hx-err{color:var(--err);font-size:14px;margin:10px 0 0}
 
 /* landing */
 .hx-hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:48px;align-items:center;padding:64px 0 48px}
@@ -695,7 +695,7 @@ html[data-look=D] .cs-sheet{background:rgba(14,19,27,.92);-webkit-backdrop-filte
 html[data-look=D] .card{background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0) 30%),var(--card);box-shadow:var(--edge),var(--shadow)}
 .hero-copy .h,.how7 .h,.ch.h,.chip7 .h,.stamp7.h{color:var(--hold)} .hero-copy .b,.how7 .b,.ch.b,.chip7 .b,.bbk .b,.stamp7.b{color:var(--brk)}
 .tav{display:inline-grid;place-items:center;flex:none;color:rgba(255,255,255,.92);font:700 16px/1 var(--f-head);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 1px rgba(255,255,255,.08)}
-.ring{width:14px;height:14px;flex:none;transform:rotate(-90deg);color:var(--muted);vertical-align:-2px;margin-right:6px}
+.ring{width:14px;height:14px;flex:none;color:var(--muted);vertical-align:-2px;margin-right:6px}
 /* a number rolls in on a new read: from below when it rises, from above when it falls */
 .roll{display:inline-flex;overflow:hidden;vertical-align:bottom;line-height:inherit}
 .roll>span{display:inline-block}
@@ -727,10 +727,10 @@ html[data-look=D] .card{background:linear-gradient(180deg,rgba(255,255,255,.03),
 .links7 a{position:relative;z-index:1;font:600 14px var(--f-body);color:var(--muted);text-decoration:none;padding:8px 12px;border-radius:999px;transition:color var(--d-ui)}
 .links7 a:hover,.links7 a[aria-current=page]{color:var(--text)}
 .links7 .pill{position:absolute;left:0;top:0;height:100%;border-radius:999px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);transition:transform .28s var(--ease-out),width .28s var(--ease-out)}
-.net7{display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 11px;border-radius:999px;border:1px solid var(--line);font:600 12px var(--f-body);color:var(--muted);white-space:nowrap}
+.net7{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 11px;border-radius:999px;border:1px solid var(--line);font:600 12px var(--f-body);color:var(--muted);white-space:nowrap}
 .net7 i{width:6px;height:6px;border-radius:50%;background:var(--hold)}
-.nav7 .lchip.live{height:34px}
-.nav7 .wallet{height:38px;background:rgba(255,255,255,.04)}
+.nav7 .lchip.live{height:36px}
+.nav7 .wallet{height:36px;background:rgba(255,255,255,.04)}
 .railrow{display:flex;align-items:center;gap:8px;padding:10px 0 2px;min-width:0}
 .railrow:has(.rail:empty){display:none}
 .hx-acct{background:rgba(255,255,255,.04)}
@@ -892,7 +892,8 @@ a.sd7:active{transform:scale(.97)}
 html[data-look=D] .cta{transition:background-color .3s var(--ease-out),color .3s var(--ease-out),transform var(--d-press) var(--ease-out)}
 .cta.busy:disabled{background:color-mix(in srgb,var(--text) 14%,transparent);color:var(--text)}
 .ck7 path{stroke-dasharray:1;stroke-dashoffset:1;animation:spark .4s .05s var(--ease-out) forwards}
-.cta.done{background:color-mix(in srgb,var(--hold) 16%,transparent);color:var(--hold)}
+.cta.done,.cta.done.h{background:color-mix(in srgb,var(--hold) 16%,transparent);color:var(--hold)}
+.cta.done.b{background:color-mix(in srgb,var(--brk) 16%,transparent);color:var(--brk)}
 
 /* ---------- S5 settle: the tile grows into the result ---------- */
 .stg7{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px}
@@ -976,3 +977,44 @@ html[data-look=D] .cta{transition:background-color .3s var(--ease-out),color .3s
 }
 @media (max-width:420px){.hero-copy h1{font-size:36px} .mk7-h h2{font-size:22px} .chw7{min-width:64px} .ch{font-size:26px}}
 @media (prefers-reduced-motion:reduce){.res7 h2,.stamp7{clip-path:none!important} .how7 .dl{stroke-dashoffset:0} .how7 .sp70,.how7 .sp30,.split7 .bar i,.split7 .bar u{transform:none} .bspark .pl.draw,.ck7 path{stroke-dashoffset:0}}
+
+/* ---------- UI audit v7 fixes ---------- */
+:root{--err:#ff6b6b}
+.note.err::before,.hx-err::before{content:"";display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border-radius:50%;border:1.6px solid currentColor;background:linear-gradient(currentColor,currentColor) 50% 3px/1.6px 4px no-repeat,linear-gradient(currentColor,currentColor) 50% 8px/1.6px 1.6px no-repeat}
+*:has(> .note.err) > .amt{border-color:color-mix(in srgb,var(--err) 70%,transparent)}
+/* every tappable thing presses (scale .97 in 120 ms) */
+:where(a,[role=tab],[role=button],.lchip,.chip7,.sd7,label.chip):active{transform:scale(.97)}
+:where(a,button,[role=tab],.lchip){transition:transform 120ms cubic-bezier(.23,1,.32,1),background-color .2s,border-color .2s,color .2s,opacity .2s}
+.logo7:active{transform:none}
+.lnk7{margin-left:12px;font:600 13px var(--f-body);color:var(--muted);text-decoration:underline;text-underline-offset:3px;background:none;border:0;padding:6px 0;cursor:pointer}
+.lnk7:hover{color:var(--text)}
+.nav7{flex-wrap:nowrap}
+@media (max-width:520px){
+  .hx-connect .cw2{display:none}
+  .nav7 .lchip.live{padding:0 12px}
+  .nav7 .logo7 span{font-size:15px}
+}
+@media (max-width:360px){.nav7 .logo7 span{display:none}}
+.pv7 path[stroke]{stroke-dasharray:4 4}
+.pv7 .pvk{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:4px}
+
+/* phone landing: headline, rail and the top market share the first screen */
+.lede .sh7{display:none}
+@media (max-width:640px){
+  .hx-page.v7{display:flex;flex-direction:column}
+  .hx-page.v7>*{order:5}
+  .hx-page.v7>.sky,.hx-page.v7>.nav7{order:0}
+  .hx-page.v7 .hero7{display:contents}
+  .hx-page.v7 .hero-copy{order:1;padding-top:18px}
+  .hx-page.v7>.rail7{order:2;margin-top:12px}
+  .hx-page.v7 .hero-m{order:3;margin-top:8px}
+  .hero-copy .eyebrow{display:none}
+  .lede .lg7{display:none} .lede .sh7{display:inline}
+  .hero-copy .lede{margin-top:8px}
+  .hero-act{margin-top:12px}
+  .stats7{display:flex;gap:12px;margin-top:10px;padding-top:0;border-top:0}
+  .stats7>div{display:flex;flex-direction:row-reverse;align-items:baseline;gap:4px}
+  .stats7 dt{font:500 12px var(--f-body);letter-spacing:0;text-transform:none;color:var(--faint)}
+  .stats7 dd{margin:0;font:600 13px var(--f-body);color:var(--text)}
+}
+@media (max-width:640px){.verdict .lnk7{margin-left:0}}

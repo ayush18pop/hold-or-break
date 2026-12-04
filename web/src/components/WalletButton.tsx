@@ -21,7 +21,7 @@ export function WalletButton({ onConnect, onDisconnect }: { onConnect: () => voi
     return () => { removeEventListener('mousedown', outside); removeEventListener('keydown', esc); };
   }, [open]);
 
-  if (!account) return <button type="button" className="hx-connect" onClick={onConnect}>Connect wallet</button>;
+  if (!account) return <button type="button" className="hx-connect" onClick={onConnect}>Connect<span className="cw2"> wallet</span></button>;
 
   return (
     <div className="hx-wallet" ref={ref}>

@@ -27,11 +27,13 @@ export function Num({ value, text, className }: { value: number; text: string; c
 
 /** The share of the betting window (00:00–18:00) still left. */
 export function Ring({ frac, warn }: { frac: number; warn?: boolean }) {
-  const f = Math.max(0, Math.min(1, frac)), C = 2 * Math.PI * 5.5;
+  // a clock face whose filled wedge is the time left (a thin open arc read as a loading spinner)
+  const f = Math.max(0, Math.min(1, frac)), a = -Math.PI / 2 + f * 2 * Math.PI, x = (7 + 4.6 * Math.cos(a)).toFixed(2), y = (7 + 4.6 * Math.sin(a)).toFixed(2);
+  const wedge = f >= 0.999 ? 'M7 2.4a4.6 4.6 0 1 1 0 9.2a4.6 4.6 0 1 1 0-9.2z' : f <= 0.001 ? '' : `M7 7L7 2.4A4.6 4.6 0 ${f > 0.5 ? 1 : 0} 1 ${x} ${y}Z`;
   return (
-    <svg className="ring" viewBox="0 0 14 14" aria-hidden="true">
-      <circle cx="7" cy="7" r="5.5" fill="none" stroke="currentColor" strokeOpacity=".18" strokeWidth="2" />
-      <circle cx="7" cy="7" r="5.5" fill="none" stroke={warn ? 'var(--brk)' : 'currentColor'} strokeWidth="2" strokeLinecap="round" strokeDasharray={`${(f * C).toFixed(2)} ${C.toFixed(2)}`} style={{ transition: 'stroke-dasharray 1s linear' }} />
+    <svg className="ring" viewBox="0 0 14 14" aria-hidden="true" style={{ color: warn ? 'var(--brk)' : undefined }}>
+      <circle cx="7" cy="7" r="6" fill="none" stroke="currentColor" strokeOpacity=".7" strokeWidth="1.4" />
+      <path d={wedge} fill="currentColor" fillOpacity=".7" />
     </svg>
   );
 }

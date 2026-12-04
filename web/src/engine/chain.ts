@@ -23,7 +23,7 @@ export type ChainConfig = {
 };
 export const ZERO = '0x0000000000000000000000000000000000000000';
 
-const SEL = { sponsorsOf: '60e45071', sponsors: '4b56006f', sponsor: '1c79d925', withdrawSponsor: 'acbb0749', allowance: 'dd62ed3e', approve: '095ea7b3', getDay: 'fce4b751', clocks: 'f0698435', spot: '48c85c39', isInside: '9b957bd5', balanceOf: '70a08231', claimable: 'af617a82', bet: 'b6fddc86', claim: '1c5c123f', modLiq: '5a6bcfda' };
+const SEL = { rounds: '4609e131', sponsorsOf: '60e45071', sponsors: '4b56006f', sponsor: '1c79d925', withdrawSponsor: 'acbb0749', allowance: 'dd62ed3e', approve: '095ea7b3', getDay: 'fce4b751', clocks: 'f0698435', spot: '48c85c39', isInside: '9b957bd5', balanceOf: '70a08231', claimable: 'af617a82', bet: 'b6fddc86', claim: '1c5c123f', modLiq: '5a6bcfda' };
 const TOPIC = {
   bet: '0xed0eafbe837b397f4566885217b04db63a692e816ee0a3354c16396595f1002f',
   settled: '0x12a1da9ddddc4d49b1d65ece6f4afd733627c133b08bd50575bf986a3ff4f09f',
@@ -207,26 +207,47 @@ export async function chainStart(cfg: ChainConfig) {
     sponsorKey = '-'; await C.poll(); return err.replace('Not placed', 'Not withdrawn');
   };
 
+  // The week's own block range, found by sampling block times: a late visitor (days after the week) never scans the empty blocks in between.
+  const stamp = async (nums: number[]) => (await rpc(nums.map(b => ['eth_getBlockByNumber', ['0x' + b.toString(16), false]] as [string, unknown[]]))).map(x => parseInt(x.result.timestamp, 16));
+  const blockAt = async (T: number, lo: number, hi: number, after: boolean) => { // the first block at or after T (after) or the last at or before it
+    for (let pass = 0; pass < 3 && hi - lo > 64; pass++) {
+      const k = 24, nums = Array.from({ length: k + 1 }, (_, i) => Math.round(lo + ((hi - lo) * i) / k)), t = await stamp(nums);
+      let i = t.findIndex(x => x >= T); if (i < 0) i = k; if (i === 0) return after ? lo : lo;
+      lo = nums[i - 1]; hi = nums[i];
+    }
+    return after ? hi : lo;
+  };
+  let range: { lo: number; hi: number } | null = null, caught = false;
+  const WIN = 900, MAXWIN = 12; // this RPC refuses ranges over 1,000 blocks; 12 windows per read
   let busy: Promise<void> | null = null;
   C.poll = () => {
     if (busy) return busy;
     return (busy = (async () => {
       try {
-        const [bn] = await rpc([['eth_blockNumber', []]]); const n = parseInt(bn.result, 16), tag = '0x' + n.toString(16), from = '0x' + (seen + 1).toString(16);
-        // logs from the deploy block on, at most 900 blocks a read (this RPC refuses ranges over 1,000): a late visitor catches up over a few polls
-        const upTo = Math.min(n, seen + 900), toTag = '0x' + upTo.toString(16);
+        const [bn] = await rpc([['eth_blockNumber', []]]); const n = parseInt(bn.result, 16), tag = '0x' + n.toString(16);
+        if (!range) {
+          const [nowTs] = await stamp([n]), end = start + 168 * HR, lo0 = seen + 1;
+          const lo = nowTs - start > 2 * HR && n - lo0 > WIN * MAXWIN ? Math.max(lo0, (await blockAt(start - HR, lo0, n, false)) - 1) : lo0;
+          const hi = nowTs > end + 24 * HR && n - lo > WIN * MAXWIN ? await blockAt(end + HR, lo, n, true) : Infinity;
+          range = { lo, hi }; seen = Math.max(seen, lo - 1);
+        }
+        // swaps and bets in the week's range, up to 12 windows of 900 blocks a read
+        const last = Math.min(n, range.hi), wins: [number, number][] = [];
+        for (let a = seen + 1; a <= last && wins.length < MAXWIN; a += WIN) wins.push([a, Math.min(last, a + WIN - 1)]);
+        const upTo = wins.length ? wins[wins.length - 1][1] : Math.max(seen, last);
         const need: number[] = []; for (let d = 0; d < 7; d++) if (!days[d] || !days[d]!.hasEnd) need.push(d); // all unfinished days: a reload late in the week needs them all
         const r = await rpc([
           ['eth_getBlockByNumber', [tag, false]], call(dep.hook, enc(SEL.clocks, pid), tag), call(dep.hook, enc(SEL.spot, pid), tag), call(dep.hook, enc(SEL.isInside, pid), tag),
           call(dep.usdc, enc(SEL.balanceOf, cfg.you), tag), ['eth_getStorageAt', [dep.poolManager, '0x' + (BigInt(cfg.stateSlot) + 3n).toString(16), tag]], ['eth_getStorageAt', [dep.poolManager, myPosSlot, tag]],
-          ...(n > seen
-            ? ([['eth_getLogs', [{ address: dep.poolManager, topics: [TOPIC.swap, pid], fromBlock: from, toBlock: toTag }]], ['eth_getLogs', [{ address: dep.market, topics: [[TOPIC.bet, TOPIC.settled], pid], fromBlock: from, toBlock: toTag }]]] as [string, unknown[]][])
-            : ([['eth_chainId', []], ['eth_chainId', []]] as [string, unknown[]][])), // no new blocks (paused): no log range
+          ['eth_chainId', []], ['eth_chainId', []], // (slots 7 and 8, kept so the indexes below stay put; the logs are read at the end)
           ...need.map(d => call(dep.hook, enc(SEL.getDay, pid, d), tag)),
           // your position's fee checkpoints and the pool's fee growth (fees owed = L × growth since), your launch tokens, the sponsors
           ['eth_getStorageAt', [dep.poolManager, '0x' + (BigInt(myPosSlot) + 1n).toString(16), tag]], ['eth_getStorageAt', [dep.poolManager, '0x' + (BigInt(myPosSlot) + 2n).toString(16), tag]],
           ['eth_getStorageAt', [dep.poolManager, '0x' + (BigInt(cfg.stateSlot) + 1n).toString(16), tag]], ['eth_getStorageAt', [dep.poolManager, '0x' + (BigInt(cfg.stateSlot) + 2n).toString(16), tag]],
           dep.launch ? call(dep.launch, enc(SEL.balanceOf, cfg.you), tag) : ['eth_chainId', []], call(dep.market, enc(SEL.sponsorsOf, pid), tag),
+          // each day's result straight from the market (no log scan): hold, brk, toWinners, toLPs, avgTick, settled, broke
+          ...[0, 1, 2, 3, 4, 5, 6].map(d => call(dep.market, enc(SEL.rounds, pid, d), tag)),
+          ...wins.flatMap(([a, b]) => [['eth_getLogs', [{ address: dep.poolManager, topics: [TOPIC.swap, pid], fromBlock: '0x' + a.toString(16), toBlock: '0x' + b.toString(16) }]], ['eth_getLogs', [{ address: dep.market, topics: [TOPIC.bet, pid], fromBlock: '0x' + a.toString(16), toBlock: '0x' + b.toString(16) }]]] as [string, unknown[]][]),
         ]);
         if (r.some(x => x.error)) throw new Error('read failed');
         ts = parseInt(r[0].result.timestamp, 16); C.block = n;
@@ -252,7 +273,7 @@ export async function chainStart(cfg: ChainConfig) {
           if (list.join() !== sponsorKey || ++sponsorTick % 8 === 0) { sponsorKey = list.join(); void readSponsors(list); }
         }
         need.forEach((d, i) => { const x = words(r[9 + i].result); if (x[0] === 1n) days[d] = { opened: true, hasClose: x[1] === 1n, hasEnd: x[2] === 1n, openTick: Number(i256(x[3])), hw: Number(i256(x[4])), openSqrt: x[5], cumClose: i256(x[6]) }; });
-        const logs: any[] = n > seen ? [...r[7].result, ...r[8].result] : [], nums = [...new Set(logs.filter(l => !l.blockTimestamp).map(l => l.blockNumber))]; // anvil puts blockTimestamp on each log
+        const RX = 9 + need.length + 6, logs: any[] = r.slice(RX + 7).flatMap(x => x.result || []), nums = [...new Set(logs.filter(l => !l.blockTimestamp).map(l => l.blockNumber))]; // anvil puts blockTimestamp on each log
         const times: Record<string, number> = {}; if (nums.length) { const tb = await rpc(nums.map(b => ['eth_getBlockByNumber', [b, false]] as [string, unknown[]])); tb.forEach((x, i) => (times[nums[i]] = parseInt(x.result.timestamp, 16))); }
         const newSettled: number[] = [];
         for (const l of logs) {
@@ -261,9 +282,10 @@ export async function chainStart(cfg: ChainConfig) {
           else if (l.topics[0] === TOPIC.bet) {
             const d = Number(BigInt(l.topics[2])), who = '0x' + l.topics[3].slice(26), isTeam = who === team; if (isTeam) teamSeen[d] = true;
             bets.push({ t: Math.max(d * DAY, lt), day: d, side: dat[0] === 1n ? 'break' : 'hold', amt: Number(dat[1]) / 1e6, who: who === you ? 'you' : names[who] || short(who), mine: who === you, team: isTeam });
-          } else { const d = Number(BigInt(l.topics[2])); C.settled[d] = { broke: dat[0] === 1n, avgTick: Number(i256(dat[1])), hold: Number(dat[2]) / 1e6, brk: Number(dat[3]) / 1e6, toLPs: Number(dat[4]) / 1e6 }; newSettled.push(d); }
+          }
         }
-        seen = upTo; C.t = Math.max(0, Math.min(H_END, (ts - start) / HR));
+        for (let d = 0; d < 7; d++) { if (C.settled[d]) continue; const w = words(r[RX + d].result); if (w[5] === 1n) { C.settled[d] = { broke: w[6] === 1n, avgTick: Number(i256(w[4])), hold: Number(w[0]) / 1e6, brk: Number(w[1]) / 1e6, toLPs: Number(w[3]) / 1e6 }; newSettled.push(d); } }
+        seen = upTo; caught = seen >= last; C.t = Math.max(0, Math.min(H_END, (ts - start) / HR));
         // the feed, your bets and the drawn price, through the page's own structures
         const s = sc(); s.ev = bets.filter(b => !b.mine && !b.team).map(b => ({ t: b.t, kind: 'bet' as const, day: b.day, side: b.side, amt: b.amt, who: b.who })).sort((a, b) => a.t - b.t);
         S.mine = bets.filter(b => b.mine).map(b => ({ t: b.t, day: b.day, side: b.side, amt: b.amt })).sort((a, b) => b.t - a.t);
@@ -272,8 +294,8 @@ export async function chainStart(cfg: ChainConfig) {
         for (const d of newSettled.sort((a, b) => a - b)) {
           if (S.mine.some(b => b.day === d)) {
             const [c] = await rpc([call(dep.market, enc(SEL.claimable, pid, d, cfg.you))]); C.claimable[d] = Number(words(c.result!)[0]) / 1e6;
-            settleDay(d, !C.live); // winnings wait for your Claim (one wallet prompt you asked for, not a surprise one)
-          } else settleDay(d, !C.live);
+            settleDay(d, !C.live || !caught); // winnings wait for your Claim (one wallet prompt you asked for, not a surprise one)
+          } else settleDay(d, !C.live || !caught); // a day found while catching up is history, not news: no toast
         }
         if (C.fails >= 3) toast('Chain is back.', 'var(--text)'); C.fails = 0;
       } catch { if (++C.fails === 3) toast('Chain offline. Retrying…', 'var(--text)'); }
@@ -285,7 +307,8 @@ export async function chainStart(cfg: ChainConfig) {
   for (const k of Object.keys(SC)) if (k !== cfg.which) delete SC[k];
   S.sc = cfg.which; Object.assign(SC[cfg.which], { ev: [], marks: [], quote: 'USDC' }); // on this chain it is paired with USDC
   S.wallet = short(cfg.you);
-  await C.poll(); await C.drive({}); C.live = true;
+  for (let i = 0; i < 40 && (!caught || i === 0) && C.fails < 3; i++) await C.poll(); // catch up on the whole week before the page shows it
+  await C.drive({}); C.live = true;
   setInterval(() => void C.poll(), cfg.unlocked ? 250 : 1500);
   if (cfg.drivable) setInterval(() => void C.drive({}), 1000);
   return C;

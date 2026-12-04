@@ -30,6 +30,8 @@ const html = (h: string) => ({ dangerouslySetInnerHTML: { __html: h } });
 const Lock = () => <svg className="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>;
 const Check = () => <svg className="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 const sideName = (s: Side) => (s === 'hold' ? 'Hold' : 'Break');
+/** Money you typed comes back exactly (the short $1.2k form is for glanceable totals). */
+const exact$ = (v: number) => (v >= 1e6 ? fmt$(v) : '$' + Math.round(v).toLocaleString('en-US'));
 const sideCls = (s: Side) => (s === 'hold' ? 'sideH' : 'sideB');
 
 /* ---------- the replay bar: the offline replay's controls, and play/speed for the local time-warp demo (npm run demo).
@@ -151,7 +153,7 @@ function Score() {
       {!r && (
         <div className="verdict" id="vrow">
           <span className="now" id="nowlbl">{S.ended ? 'Week over' : 'If today ended now'}</span>
-          {S.ended ? <span className="big" id="verdict" style={{ fontSize: 28 }}>{7 - br} held · {br} broke</span>
+          {S.ended ? <><span className="big" id="verdict" style={{ fontSize: 28 }}>{S.res.filter(x => x && x.win === 'hold').length} held · {br} broke</span><button className="lnk7" id="seeweek" onClick={() => { S.result = true; emit(); }}>See the week</button></>
             : <span key={settled} className={`big ${o.win === 'hold' ? 'h' : 'b'}${settled ? ' wipe' : ''}`} id="verdict">{o.win === 'hold' ? 'HOLD' : 'BREAK'}</span>}
         </div>
       )}
@@ -293,15 +295,15 @@ function Slip({ where }: { where: 'desk' | 'sheet' }) {
       <div className={`sides tg7${paused ? ' off' : ''}`} role="radiogroup" aria-label="Your side" data-on={S.side}><i className="hl" aria-hidden="true" />{side('hold')}{side('break')}</div>
       <Amount id={`amt-${where}`} value={S.amt} set={v => { S.amt = v; emit(); }} chips={[10, 50, 100, 500]} disabled={paused} fmt={v => `$${v}`} tag="data-amt" />
       {!paused && <div className="receipt rc7">
-        <div><span>You pay</span><b className="num">{fmt$(S.amt)}</b></div>
+        <div><span>You pay</span><b className="num">{exact$(S.amt)}</b></div>
         <div><span>{sideName(S.side)} pays</span><b className="num"><Num value={Math.round(q * 100)} text={q.toFixed(2) + '×'} /></b></div>
-        <div className="win"><span>You’d win</span><b className={`num ${S.side === 'hold' ? 'sideH' : 'sideB'}`}><Num value={Math.round(S.amt * q)} text={fmt$(S.amt * q)} /></b></div>
+        <div className="win"><span>You’d win</span><b className={`num ${S.side === 'hold' ? 'sideH' : 'sideB'}`}><Num value={Math.round(S.amt * q)} text={exact$(S.amt * q)} /></b></div>
       </div>}
       {readOnly() && !paused ? <ConnectCTA where={where} />
         : placing ? <button className={`cta ${S.side === 'hold' ? 'h' : 'b'} busy`} id={`go-${where}`} disabled><span className="spin" aria-hidden="true" />Placing on chain…</button>
-        : done ? <button className="cta done" id={`go-${where}`}><svg className="i ck7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} /></svg>{fmt$(S.mine[0].amt)} on {sideName(S.mine[0].side)}</button>
+        : done ? <button className={`cta done ${S.mine[0].side === 'hold' ? 'h' : 'b'}`} id={`go-${where}`}><svg className="i ck7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} /></svg>{fmt$(S.mine[0].amt)} on {sideName(S.mine[0].side)}</button>
         : <button className={`cta ${paused ? '' : S.side === 'hold' ? 'h' : 'b'}`} id={`go-${where}`} disabled={paused || !!err} onClick={placeBet}>
-            {paused ? 'Opens if it comes back inside' : <>Bet {fmt$(S.amt)} on {sideName(S.side)}</>}
+            {paused ? 'Opens if it comes back inside' : <>Bet {exact$(S.amt)} on {sideName(S.side)}</>}
           </button>}
       {paused ? <div className="why-paused"><Lock /><span><b>Bets are paused:</b> the price is outside today&apos;s Hold zone, where a Break bet would be almost free money. They reopen if it comes back inside before 18:00.</span></div>
         : <div key={msg} className={`note ${msg ? 'err shake' : ''}`} role={msg ? 'alert' : undefined}>{msg}</div>}<MyBets /></>;
@@ -327,7 +329,7 @@ function Slip({ where }: { where: 'desk' | 'sheet' }) {
   const rr = S.ended ? null : readAt(s, S.t);
   const note = rr ? (rr.p >= 0.3 ? `Awake day: ${rr.b} of ${rr.n} days like this broke. If it breaks, your $5k pays LPs and Break bettors.` : `Quiet so far: ${rr.b} of ${rr.n} days like this broke. You likely win the Break bets.`) : o.win === 'hold' ? 'Calm day: you win most of the Break bets.' : 'Wild day: your money pays LPs and Break bettors.';
   return <>{g}<h2>Your Hold money <span className="lbl">{s.ticker} team</span></h2>
-    <div className="receipt"><div><span>On Hold today</span><b className="num">{fmt$(TEAM_DAY)}</b></div><div><span>{S.ended ? 'Last day' : 'If today ended now'}</span><b className={`num ${r >= 0 ? 'sideH' : 'sideB'}`}>{r >= 0 ? '+' : ''}{fmt$(r)}</b></div><div><span>This week so far</span><b className="num">{week >= 0 ? '+' : ''}{fmt$(week)}</b></div><div><span>Paid to LPs on wild days</span><b className="num">{fmt$(paidLP)}</b></div></div>
+    <div className="receipt"><div><span>On Hold today</span><b className="num">{fmt$(TEAM_DAY)}</b></div><div><span>{S.ended ? 'Last day' : 'If today ended now'}</span><b className="num">{r >= 0 ? '+' : '−'}{fmt$(Math.abs(r))}</b></div><div><span>This week so far</span><b className="num">{week >= 0 ? '+' : '−'}{fmt$(Math.abs(week))}</b></div><div><span>Paid to LPs on wild days</span><b className="num">{fmt$(paidLP)}</b></div></div>
     <div className="note">{note}</div></>;
 }
 
@@ -337,7 +339,7 @@ function Roles() {
   const list: Role[] = ['trader', 'lp', 'team'];
   return (
     <div className="seg roles" id="role" role="tablist" aria-label="What you do">
-      {list.map(r => <button key={r} role="tab" data-v={r} aria-selected={S.role === r} aria-pressed={S.role === r} onClick={() => { S.role = r; emit(); }}>{r === 'trader' ? 'Bet' : r === 'lp' ? 'Liquidity' : 'Sponsor'}</button>)}
+      {list.map(r => <button key={r} role="tab" data-v={r} aria-selected={S.role === r} aria-pressed={S.role === r} onClick={() => { S.role = r; if (r === 'lp' && S.lpAmt > S.bal) S.lpAmt = Math.max(0, Math.min(1000, Math.floor(S.bal / 10) * 10)); emit(); }}>{r === 'trader' ? 'Bet' : r === 'lp' ? 'Liquidity' : 'Sponsor'}</button>)}
     </div>
   );
 }
@@ -553,7 +555,7 @@ export default function App() {
       const loop = (now: number) => { const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; frame(dt, now); raf = requestAnimationFrame(loop); };
       raf = requestAnimationFrame(loop);
       if (!QP.has('quiet')) setTimeout(() => { let seen = false; try { seen = localStorage.getItem('hob-read-intro') === '1'; localStorage.setItem('hob-read-intro', '1'); } catch { /* storage blocked */ }
-        if (!seen) toast('New here? Read a day in 3 steps.', 'var(--text)', 'intro', { label: 'Show me', fn: () => { S.info = 'read'; emit(); } }, 9000); }, 1200);
+        if (!seen && !S.ended) toast('New here? Read a day in 3 steps.', 'var(--text)', 'intro', { label: 'Show me', fn: () => { S.info = 'read'; emit(); } }, 9000); }, 1200);
     })();
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') closeAll(); };
     addEventListener('keydown', key);
@@ -568,14 +570,13 @@ export default function App() {
       <div className="wrap">
         <DemoBar />
         <Header />
-        <p className="tagline">Each day, bet whether a new token&apos;s price <b className="sideH">holds</b> inside its range or <b className="sideB">breaks</b> out. The losing side pays the people who provide its liquidity.</p>
         <div className="grid">
           <div className="main">
             <section className="card" aria-label="Today">
               {ready && <Score />}
               <div className="chead"><div className="ctitle"><b>{sc().ticker} price</b><span>{S.view === 'week' ? 'since launch' : "change since today's open"}{CH?.priceUSD ? <> · <b className="num">${fmtPrice(CH.priceUSD)}</b></> : null}</span></div><span className="ro" id="ro" /><div className="seg" id="view"><button aria-pressed={S.view === 'today'} onClick={() => setView('today')}>Today</button><button aria-pressed={S.view === 'week'} onClick={() => setView('week')}>Week</button></div></div>
               <div className="chartbox">{ready && <Chart roId="ro" />}</div>
-              {S.view === 'today' && <div className="legend"><span><i className="lg-h" />Hold zone: the price range LPs can live with</span><span><i className="lg-b" />Break zone</span><span><i className="lg-c" />18:00 bets close; the average after it decides</span></div>}
+              {S.view === 'today' && <div className="legend"><span><i className="lg-c" />18:00 bets close; the average after it decides</span></div>}
               {ready && <Week />}
             </section>
             <How where="ph" />

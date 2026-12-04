@@ -192,6 +192,10 @@ export function toast(msg: string, color: string, key?: string, act?: Toast['act
 }
 export function closeToast(id: number) { const n = S.toasts.filter(x => x.id !== id); if (n.length !== S.toasts.length) { S.toasts = n; emit(); } }
 
+let sawOpen = false; // the chain page saw the week still running (so day 7 settling is news, worth its dialog)
+const BORN = typeof performance !== 'undefined' ? performance.now() : 0;
+/** The settle card (Settle.tsx) plays only for the day that just ended, settling while the page has been open a while. */
+const cardWillPlay = (d: number) => d < 6 && d === dayOf(S.t) - 1 && performance.now() - BORN > 4000 && !S.result;
 export function settleDay(d: number, quiet: boolean) {
   if (S.res[d]) return; const o = day(d, (d + 1) * DAY); let mine = 0, staked = 0;
   if (CH) { const x = CH.settled[d]!; o.win = x.broke ? 'break' : 'hold'; o.lpTotal = x.toLPs; const W = x.broke ? x.brk : x.hold, L = x.broke ? x.hold : x.brk; o.multWin = W > 0 ? 1 + (L - x.toLPs) / W : 1; o.m = CH.avgR(d); }
@@ -204,7 +208,7 @@ export function settleDay(d: number, quiet: boolean) {
   if (!quiet) {
     S.balBump++;
     const you = staked || lpMine ? ` You ${mine + lpMine - staked >= 0 ? 'got' : 'lost'} <b>${fmt$(Math.abs(mine + lpMine - staked))}</b>.` : '';
-    toast(`Day ${d + 1} ${o.win === 'hold' ? 'held' : 'broke'} at ${pct(o.m)}.${you}`, o.win === 'hold' ? 'var(--hold)' : 'var(--brk)');
+    if (!cardWillPlay(d)) toast(`Day ${d + 1} ${o.win === 'hold' ? 'held' : 'broke'} at ${pct(o.m)}.${you}`, o.win === 'hold' ? 'var(--hold)' : 'var(--brk)');
     S.land = d;
   }
 }
@@ -222,9 +226,10 @@ export function addLP() {
   toast(`Added <b>${fmt$(S.lpAmt)}</b>. It earns from bets from midnight.`, 'var(--text)'); if (S.sheet) setTimeout(() => { S.sheet = false; emit(); }, 500);
 }
 export const nextKey = () => { const k = Object.keys(SC); return k[(k.indexOf(S.sc) + 1) % k.length]; };
-export const nextLabel = () => (CH ? 'Replay the other launches' : `Watch the ${SC[nextKey()].ticker} launch`);
-export function goNext() { if (CH) { location.href = location.pathname + '?offline'; return; } S.sc = nextKey(); restart(openCase()); }
-export function weekOver() { S.toasts = []; S.ended = true; S.playing = false; S.view = 'week'; S.result = true; emit(); }
+export const nextLabel = () => (CH ? 'See this week’s launches' : `Watch the ${SC[nextKey()].ticker} launch`);
+export function goNext() { if (CH) { location.href = '/'; return; } S.sc = nextKey(); restart(openCase()); }
+/** The week's result dialog plays once, when day 7 settles while you watch; a later visit shows the score and a See the week link. */
+export function weekOver() { S.toasts = []; S.ended = true; S.playing = false; S.view = 'week'; S.result = !CH || sawOpen; emit(); }
 export function closeAll() { S.sheet = false; S.info = null; S.result = false; emit(); }
 
 /* ---------- jump-to cases (computed from the real path) ---------- */
@@ -261,6 +266,7 @@ let lastEmit = 0;
 export function frame(dt: number, now: number) {
   if (CH) {
     if (CH.playing !== S.playing) { S.playing = CH.playing; }
+    if (CH.live && !CH.settled[6]) sawOpen = true;
     if (!S.ended && S.t !== CH.t) { S.t = CH.t; if (CH.settled[6] && !S.ended) { weekOver(); return; } }
   } else if (S.playing && !S.ended) {
     const prev = S.t; S.t = Math.min(H_END, S.t + dt * HOURS_PER_SEC[S.speed]);

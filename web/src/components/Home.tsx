@@ -190,7 +190,7 @@ export default function Home() {
         <div className="hero-copy">
           <p className="eyebrow">A 7-day launch game on Unichain</p>
           <h1>Will the price <span className="h">hold</span>, or <span className="b">break</span>?</h1>
-          <p className="lede">Each day, bet whether a new token’s price stays inside its band. The losing side pays the winners, and 30% goes to the people who fund the pool.</p>
+          <p className="lede"><span className="lg7">Each day, bet whether a new token’s price stays inside its band. The losing side pays the winners, and 30% goes to the people who fund the pool.</span><span className="sh7">Bet whether a new token stays in its band today. Losers pay winners and LPs.</span></p>
           <div className="hero-act">
             <a className="btn-p" href="#markets">See this week’s launches</a>
             <a className="btn-t" href="/new">Launch a coin</a>

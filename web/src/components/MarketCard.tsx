@@ -89,7 +89,8 @@ export function MarketCard({ m, path, preview }: { m: Market; path?: DayPath; pr
       </header>
       <div className="mid7">
         <div className="chw7">{preview ? <><b className="ch">±2%</b><small>day 1 band</small></> : <Chance m={m} />}</div>
-        {path ? <BandSpark pts={path.pts} lo={path.lo} hi={path.hi} height={56} /> : <div className="bspark ghost" style={{ height: 56 }} />}
+        {path && preview ? <div className="pv7"><BandSpark pts={path.pts} lo={path.lo} hi={path.hi} height={56} live={false} label="Starts at $1, inside a ±2% band for the day" /><div className="pvk"><span>starts at $1</span><span>band ±2% · 00:00–24:00</span></div></div>
+          : path ? <BandSpark pts={path.pts} lo={path.lo} hi={path.hi} height={56} /> : <div className="bspark ghost" style={{ height: 56 }} />}
       </div>
       {m.phase === 'open' || preview ? <Sides m={m} preview={preview} />
         : m.phase === 'paused' ? <BandBar m={m} path={path} />
