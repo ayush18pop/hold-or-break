@@ -9,8 +9,11 @@ import {
 import { chainStart, knownAccount, short, ZERO, type ChainConfig } from '@/engine/chain';
 import { configForPool } from '@/engine/launch';
 import { ConnectSheet } from './ConnectSheet';
+import { Settle } from './Settle';
 import { WalletButton } from './WalletButton';
 import { bootAccount } from '@/engine/session';
+import { Nav } from './Nav';
+import { Num, Ring, TokenAvatar } from './ui';
 
 let askConnect = () => {};
 function stubScenario(which: string, ticker: string) {
@@ -67,13 +70,14 @@ function Header() {
   const dayNo = (start: number) => Math.floor((Date.now() / 1000 - start) / dayLen) + 1;
   const pick = (k: string) => { if (k === S.sc) return; const t = S.ended ? null : S.t, pl = S.playing; S.sc = k; restart(t ?? openCase()); if (t != null) { S.playing = pl; emit(); } resetChartScale(); };
   return (
-    <header>
-      <a className="logo" href="/" aria-label="Hold or Break, markets"><i />Hold or Break</a>
-      <nav className="site-links slim" aria-label="Site">
-        <a href="/">Markets</a>
-        <a href="/sim" aria-current={typeof location !== 'undefined' && location.pathname === '/sim' ? 'page' : undefined}>Simulator</a>
-        <a href="/new">New pool</a>
-      </nav>
+    <>
+    <Nav active={typeof location !== 'undefined' && location.pathname === '/sim' ? 'sim' : 'markets'} onConnect={() => askConnect()} wallet={false}>
+      {CH && <button className="lchip live" id="tagp" aria-label="On chain: contracts and your transactions" onClick={() => { S.info = 'chain'; emit(); }}>
+        <span className={`ld${CH.fails >= 3 ? ' off' : ''}`} /><span id="livet">{CH.fails >= 3 ? 'Reconnecting' : 'Live'}</span><span className="x lx"> · {CH.label.replace(/\s*\(local fork\)/i, '')}</span>
+      </button>}
+      <Wallet />
+    </Nav>
+    <div className="railrow">
       <nav className="rail" id="rail" aria-label="Live launches">
         {L && L.filter(l => l.which !== S.sc).length > 0 && rows.length === 1 ? L.map(l => {
           if (l.which !== S.sc) { const n = dayNo(l.start); return <a key={l.which} className="lchip" href={`?launch=${l.which}`}><b>{l.ticker}</b><span className="x num">{n > 7 ? 'Week over' : `D${Math.max(1, n)}`}</span></a>; }
@@ -87,11 +91,8 @@ function Header() {
           </button>
         ))}
       </nav>
-      {CH && <button className="lchip live" id="tagp" aria-label="On chain: contracts and your transactions" onClick={() => { S.info = 'chain'; emit(); }}>
-        <span className={`ld${CH.fails >= 3 ? ' off' : ''}`} /><span id="livet">{CH.fails >= 3 ? 'Reconnecting' : 'Live'}</span><span className="x lx"> · {CH.label}</span>
-      </button>}
-      <Wallet />
-    </header>
+    </div>
+    </>
   );
 }
 
@@ -104,7 +105,7 @@ function Wallet() {
   const faucet = CFG?.faucet && CH && S.bal < 1;
   if (CFG && !CFG.unlocked) return (
     <div className="hx-walletrow">
-      <span key={S.balBump} className={`num v${S.balBump ? ' bump' : ''}`} id="bal">{fmt$(S.bal)}</span>
+      <span className="num v" id="bal"><Num value={Math.round(S.bal * 100)} text={fmt$(S.bal)} /></span>
       {faucet && <button className="fau" disabled={!!busy} onClick={async () => {
         setBusy('Sending…');
         try {
@@ -118,7 +119,7 @@ function Wallet() {
     </div>
   );
   return (
-    <div className="wallet"><span className="dot" /><span className="w">{S.wallet} ·</span><span key={S.balBump} className={`num v${S.balBump ? ' bump' : ''}`} id="bal">{fmt$(S.bal)}</span>
+    <div className="wallet"><span className="dot" /><span className="w">{S.wallet} ·</span><span className="num v" id="bal"><Num value={Math.round(S.bal * 100)} text={fmt$(S.bal)} /></span>
       {faucet && <button className="fau" disabled={!!busy} onClick={async () => {
         setBusy('Sending…');
         try {
@@ -141,12 +142,12 @@ function Score() {
   if (S.ended) why = `Bets paid this pool's LPs <b>${fmt$(S.res.reduce((a, x) => a + (x ? x.lpTotal : 0), 0))}</b> this week`;
   else if (o.avg != null) why = `Average since 18:00: <b>${pct(o.avg)}</b>`;
   const phase = S.ended ? <>Day 7 of 7 · settled</>
-    : st === 'open' ? <><span className="dot" />Day {d + 1} of 7 · bets close in {left(BETS_CLOSE - h)}</>
+    : st === 'open' ? <><Ring frac={(BETS_CLOSE - h) / BETS_CLOSE} warn={BETS_CLOSE - h < 1} />Day {d + 1} of 7 · bets close in <span className="num">{left(BETS_CLOSE - h)}</span></>
     : st === 'paused' ? <><Lock />Day {d + 1} · bets paused, price is outside the band</>
     : <><span className="dot" />Day {d + 1} · final 6 hours · settles in {left(DAY - h)}</>;
   return (
     <div className="score">
-      <div className="who"><span className="tok" id="tokA">{s.ticker[0]}</span><h1 id="title">{s.ticker}</h1><span className={`phase${st === 'paused' ? ' paused' : ''}`} id="phase">{phase}</span></div>
+      <div className="who"><span id="tokA"><TokenAvatar ticker={s.ticker} size={34} /></span><h1 id="title">{s.ticker}</h1><span className={`phase${st === 'paused' ? ' paused' : ''}`} id="phase">{phase}</span></div>
       {!r && (
         <div className="verdict" id="vrow">
           <span className="now" id="nowlbl">{S.ended ? 'Week over' : 'If today ended now'}</span>
@@ -156,7 +157,7 @@ function Score() {
       )}
       {r && (
         <div className="read" id="read">
-          <div className="rk"><b className="num b" id="rB">{pc(r.p)}</b><span className="rkl">chance it breaks <button className="ibtn" id="rinfo" aria-label="Why this number" onClick={() => { S.info = 'read'; emit(); }}>i</button></span></div>
+          <div className="rk"><b className="num b" id="rB"><Num value={Math.round(r.p * 100)} text={pc(r.p)} /></b><span className="rkl">chance it breaks <button className="ibtn" id="rinfo" aria-label="Why this number" onClick={() => { S.info = 'read'; emit(); }}>i</button></span></div>
           <div className="rbar" aria-hidden="true"><i className="h" style={{ flexGrow: Math.max(1 - r.p, 0.01) }} /><i className="b" style={{ flexGrow: Math.max(r.p, 0.01) }} /></div>
           <div className="src1">{r.out ? `Outside the band: ${r.b} of ${r.n} days like this broke` : `${r.b} of ${r.n} similar launch days broke`}</div>
         </div>
@@ -185,9 +186,9 @@ function Week() {
       <div className="days" id="days">
         {[...Array(7).keys()].map(d => {
           const r = S.res[d];
-          if (r) return <button key={d} className={`dsq ${r.win === 'hold' ? 'held' : 'broke'}${land === d ? ' land' : ''}`} aria-label={`Day ${d + 1}: ${r.win === 'hold' ? 'held' : 'broke'}`} onClick={() => toggle(d)}><b>{r.win === 'hold' ? 'Held' : 'Broke'}</b><span>D{d + 1}</span></button>;
-          if (d === d0 && !S.ended) return <button key={d} className="dsq today" aria-label={`Day ${d + 1}: live`} onClick={() => toggle(d)}><b>Live</b><span>D{d + 1}</span></button>;
-          return <span key={d} className="dsq future"><span>D{d + 1}</span></span>;
+          if (r) return <button key={d} data-d={d} className={`dsq ${r.win === 'hold' ? 'held' : 'broke'}${land === d ? ' flip' : ''}`} aria-label={`Day ${d + 1}: ${r.win === 'hold' ? 'held' : 'broke'}`} onClick={() => toggle(d)}><b>{r.win === 'hold' ? 'Held' : 'Broke'}</b><span>D{d + 1}</span></button>;
+          if (d === d0 && !S.ended) return <button key={d} data-d={d} className="dsq today" style={{ ['--p' as string]: Math.min(1, (S.t - d * DAY) / DAY) }} aria-label={`Day ${d + 1}: live`} onClick={() => toggle(d)}><b>Live</b><span>D{d + 1}</span><s aria-hidden="true" /></button>;
+          return <span key={d} className="dsq future" aria-label={`Day ${d + 1}: not yet`}><span>D{d + 1}</span></span>;
         })}
       </div>
       <div className="dtip" id="dtip" {...html(tip)} />
@@ -281,22 +282,29 @@ function Slip({ where }: { where: 'desk' | 'sheet' }) {
     const paused = st === 'paused', qB = quote('break', S.amt, S.t), qH = quote('hold', S.amt, S.t), q = S.side === 'break' ? qB : qH, capLeft = BREAK_CAP - o.P.B;
     let err = ''; if (S.amt > S.bal) err = 'More than your balance.'; else if (S.side === 'break' && S.amt > capLeft) err = `Break is near today's cap. Max ${fmt$(Math.max(0, capLeft))} more.`; else if (!(S.amt > 0)) err = 'Enter an amount.';
     const done = S.justBet && performance.now() - S.justBet < 1400 && S.mine.length, placing = CH && CH.placing, cerr = CH && CH.errKey === S.side + '|' + S.amt ? CH.err : '';
+    const pick = (k: Side) => { if (paused) return; S.side = k; emit(); };
     const side = (k: Side) => (
-      <button className={`side ${k === 'hold' ? 'h' : 'b'}`} data-side={k} aria-pressed={S.side === k} disabled={paused} onClick={() => { S.side = k; emit(); }}>
-        {paused && <span className="lock"><Lock /></span>}<span className="n">{k === 'hold' ? 'HOLD' : 'BREAK'}</span><span className="m">{k === 'hold' ? 'stays in' : 'leaves'}</span><span className="p num">pays {(k === 'hold' ? qH : qB).toFixed(2)}×</span>
+      <button role="radio" className={`side ${k === 'hold' ? 'h' : 'b'}`} data-side={k} aria-checked={S.side === k} aria-pressed={S.side === k} disabled={paused} onClick={() => pick(k)}>
+        {paused && <span className="lock"><Lock /></span>}<span className="n">{k === 'hold' ? 'Hold' : 'Break'}</span><span className="m">{k === 'hold' ? 'stays in the band' : 'leaves the band'}</span><span className="p num">pays {(k === 'hold' ? qH : qB).toFixed(2)}×</span>
       </button>
     );
+    const msg = readOnly() ? '' : err || cerr;
     return <>{g}<h2>Will {s.ticker} stay in its band today?</h2>
-      <div className="sides">{side('hold')}{side('break')}</div>
+      <div className={`sides tg7${paused ? ' off' : ''}`} role="radiogroup" aria-label="Your side" data-on={S.side}><i className="hl" aria-hidden="true" />{side('hold')}{side('break')}</div>
       <Amount id={`amt-${where}`} value={S.amt} set={v => { S.amt = v; emit(); }} chips={[10, 50, 100, 500]} disabled={paused} fmt={v => `$${v}`} tag="data-amt" />
+      {!paused && <div className="receipt rc7">
+        <div><span>You pay</span><b className="num">{fmt$(S.amt)}</b></div>
+        <div><span>{sideName(S.side)} pays</span><b className="num"><Num value={Math.round(q * 100)} text={q.toFixed(2) + '×'} /></b></div>
+        <div className="win"><span>You’d win</span><b className={`num ${S.side === 'hold' ? 'sideH' : 'sideB'}`}><Num value={Math.round(S.amt * q)} text={fmt$(S.amt * q)} /></b></div>
+      </div>}
       {readOnly() && !paused ? <ConnectCTA where={where} />
-        : placing ? <button className="cta" id={`go-${where}`} disabled>Placing on chain…</button>
-        : done ? <button className="cta done" id={`go-${where}`}><Check />{fmt$(S.mine[0].amt)} on {sideName(S.mine[0].side)}</button>
+        : placing ? <button className={`cta ${S.side === 'hold' ? 'h' : 'b'} busy`} id={`go-${where}`} disabled><span className="spin" aria-hidden="true" />Placing on chain…</button>
+        : done ? <button className="cta done" id={`go-${where}`}><svg className="i ck7" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength={1} /></svg>{fmt$(S.mine[0].amt)} on {sideName(S.mine[0].side)}</button>
         : <button className={`cta ${paused ? '' : S.side === 'hold' ? 'h' : 'b'}`} id={`go-${where}`} disabled={paused || !!err} onClick={placeBet}>
-            {paused ? 'Opens if it comes back inside' : <>Bet {fmt$(S.amt)} on {sideName(S.side)}<span className="win num">win {fmt$(S.amt * q)}</span></>}
+            {paused ? 'Opens if it comes back inside' : <>Bet {fmt$(S.amt)} on {sideName(S.side)}</>}
           </button>}
       {paused ? <div className="why-paused"><Lock /><span><b>Bets are paused:</b> the price is outside today&apos;s Hold zone, where a Break bet would be almost free money. They reopen if it comes back inside before 18:00.</span></div>
-        : <div className={`note ${(err || cerr) && !readOnly() ? 'err' : ''}`}>{readOnly() ? '' : err || cerr}</div>}<MyBets /></>;
+        : <div key={msg} className={`note ${msg ? 'err shake' : ''}`} role={msg ? 'alert' : undefined}>{msg}</div>}<MyBets /></>;
   }
   if (S.role === 'lp' && CH && CH.pos !== undefined) return <>{g}<LPChain /></>;
   if (S.role === 'team' && CH && CH.sponsors !== undefined) return <>{g}<SponsorChain /></>;
@@ -556,7 +564,7 @@ export default function App() {
   const setView = (v: 'today' | 'week') => { if (S.ended && v === 'today') return; S.view = v; resetChartScale(); emit(); };
   return (
     <>
-      <div className="iso" />{['calm', 'awake', 'out', 'final', 'over'].map(k => <div key={k} className="sky" data-m={k} />)}<div className="fx" />
+      {['calm', 'awake', 'out', 'final', 'over'].map(k => <div key={k} className="sky" data-m={k} />)}<div className="fx" />
       <div className="wrap">
         <DemoBar />
         <Header />
@@ -582,6 +590,7 @@ export default function App() {
       {ready && <PhoneBar />}
       <div className={`scrim${S.sheet || S.info || S.result ? ' on' : ''}`} id="scrim" onClick={closeAll} />
       <div className={`card slip sheet${S.sheet ? ' on' : ''}`} id="sheet" role="dialog" aria-label="Your action">{ready && <Slip where="sheet" />}</div>
+      {ready && <Settle />}
       {ready && <Result />}
       {ready && <Info />}
       <Toasts />

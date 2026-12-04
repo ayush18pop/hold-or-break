@@ -10,7 +10,7 @@ const rgba = (hex: string, a: number) => { const m = hex.match(/^#([0-9a-f]{6})$
 
 type View = { x0: number; x1: number; padL: number; iw: number; tEnd: number };
 type Tag = { y: number; txt: string; kind: 'edge' | 'price'; col?: string; ink?: string };
-const mem = { yl: null as null | [number, number, boolean], inK: '', flash: 0 };
+const mem = { yl: null as null | [number, number, boolean], inK: '', flash: 0, lastV: NaN, ping: 0 };
 
 function draw(cv: HTMLCanvasElement, ro: HTMLElement | null): View | null {
   const ctx = cv.getContext('2d')!, s = sc(), W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1), now = performance.now();
@@ -43,25 +43,25 @@ function draw(cv: HTMLCanvasElement, ro: HTMLElement | null): View | null {
   if (!week) { // % from today's open, at a round step that gives 4 to 6 lines
     const lo = Math.exp(y0) - 1, hi = Math.exp(y1) - 1, span = (hi - lo) * 100, step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500].find(x => span / x <= 6) || 1000;
     for (let k = Math.ceil((lo * 100) / step); k * step <= hi * 100; k++) { const v = 1 + (k * step) / 100; if (v <= 0) continue; const y = Y(v);
-      ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.setLineDash(k === 0 ? [] : [2, 4]); ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + iw, y); ctx.stroke(); ctx.setLineDash([]);
+      if (k === 0) { ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + iw, y); ctx.stroke(); }
       yTicks.push([y, k === 0 ? 'open' : pct(v)]); }
   }
   if (!week) {
     const yHi = cl(Y(bhi)), yLo = cl(Y(blo));
-    // Break zones above and below, hatched
-    ctx.save(); ctx.beginPath(); ctx.rect(padL, padT, iw, yHi - padT); ctx.rect(padL, yLo, iw, padT + ih - yLo); ctx.clip();
-    ctx.fillStyle = rgba(C.brk, 0.07); ctx.fillRect(padL, padT, iw, ih);
-    if (!insNow) { ctx.fillStyle = rgba(C.brk, 0.1); vNow > bhi ? ctx.fillRect(padL, padT, iw, yHi - padT) : ctx.fillRect(padL, yLo, iw, padT + ih - yLo); }
-    ctx.strokeStyle = rgba(C.brk, 0.13); ctx.lineWidth = 1; ctx.beginPath(); for (let x = padL - ih; x < padL + iw; x += 9) { ctx.moveTo(x, padT + ih); ctx.lineTo(x + ih, padT); } ctx.stroke(); ctx.restore();
-    ctx.fillStyle = C.band; ctx.fillRect(padL, yHi, iw, yLo - yHi); // the Hold zone
+    // outside the band: a neutral wash, warm only on the side the price is near or past (no hatching)
+    const Lv = Math.log(vNow), warmHi = vNow > bhi || Math.log(bhi) - Lv < BW * 0.25, warmLo = vNow < blo || Lv - Math.log(blo) < BW * 0.25;
+    ctx.fillStyle = warmHi ? rgba(C.brk, vNow > bhi ? 0.16 : 0.11) : 'rgba(255,255,255,.018)'; ctx.fillRect(padL, padT, iw, yHi - padT);
+    ctx.fillStyle = warmLo ? rgba(C.brk, vNow < blo ? 0.16 : 0.11) : 'rgba(255,255,255,.018)'; ctx.fillRect(padL, yLo, iw, padT + ih - yLo);
+    { const g = ctx.createLinearGradient(0, yHi, 0, yLo); g.addColorStop(0, rgba(C.hold, 0.16)); g.addColorStop(0.5, rgba(C.hold, 0.06)); g.addColorStop(1, rgba(C.hold, 0.16)); ctx.fillStyle = g; ctx.fillRect(padL, yHi, iw, yLo - yHi); } // the Hold zone
     // zone names, on the side away from the price head
     const right = X(tEnd) < padL + iw * 0.5, lx = right ? X(d0 * DAY + BETS_CLOSE) - 8 : padL + 8;
     ctx.font = F10b; ctx.textAlign = right ? 'right' : 'left'; ls('1px');
-    ctx.fillStyle = rgba(C.brk, 0.85); if (yHi - padT > 16) ctx.fillText('BREAK ↑', lx, yHi - 9); if (padT + ih - yLo > 16) ctx.fillText('BREAK ↓', lx, yLo + 10);
-    ctx.fillStyle = rgba(C.hold, 0.75); ctx.fillText('HOLD', lx, yHi + 11); ls('0px');
+    ctx.fillStyle = rgba(C.brk, 0.7); if (yHi - padT > 16) ctx.fillText('BREAK ↑', lx, yHi - 9); if (padT + ih - yLo > 16) ctx.fillText('BREAK ↓', lx, yLo + 10);
+    ctx.fillStyle = rgba(C.hold, 0.7); ctx.fillText('HOLD', lx, yHi + 11); ls('0px');
     // the last 6 hours decide
-    const xc = X(d0 * DAY + BETS_CLOSE), hNow = t - d0 * DAY; ctx.fillStyle = C.shade; ctx.fillRect(xc, padT, X(x1) - xc, ih);
-    ctx.strokeStyle = C.line2; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(xc, padT - 14); ctx.lineTo(xc, padT + ih); ctx.stroke(); ctx.setLineDash([]);
+    const xc = X(d0 * DAY + BETS_CLOSE), hNow = t - d0 * DAY; ctx.fillStyle = 'rgba(255,255,255,.025)'; ctx.fillRect(xc, padT, X(x1) - xc, ih);
+    if (hNow > BETS_CLOSE) { const xn = X(Math.min(t, x1)), g = ctx.createLinearGradient(xc, 0, xn, 0); g.addColorStop(0, 'rgba(70,76,200,.10)'); g.addColorStop(1, 'rgba(70,76,200,.20)'); ctx.fillStyle = g; ctx.fillRect(xc, padT, xn - xc, ih); } // night falls on the deciding window
+    ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(xc, padT - 14); ctx.lineTo(xc, padT + ih); ctx.stroke();
     ctx.font = F10b; ls('1px'); const fl = hNow < BETS_CLOSE ? 'BETS CLOSE' : 'BETS CLOSED', fw = ctx.measureText(fl).width + 12;
     ctx.fillStyle = hNow < BETS_CLOSE ? C.text : C.raised; ctx.beginPath(); ctx.roundRect(xc - fw, padT - 22, fw, 16, [4, 0, 0, 4]); ctx.fill();
     ctx.fillStyle = hNow < BETS_CLOSE ? C.page : C.muted; ctx.textAlign = 'left'; ctx.fillText(fl, xc - fw + 6, padT - 14);
@@ -72,14 +72,11 @@ function draw(cv: HTMLCanvasElement, ro: HTMLElement | null): View | null {
       const ya = cl(Y(o.avg)), ia = o.avg >= blo && o.avg <= bhi; ctx.strokeStyle = ia ? C.hold : C.brk; ctx.lineWidth = 1.5; ctx.setLineDash([1, 3]); ctx.beginPath(); ctx.moveTo(xc, ya); ctx.lineTo(X(tEnd), ya); ctx.stroke(); ctx.setLineDash([]);
       ctx.font = F10b; ctx.fillStyle = ia ? C.hold : C.brk; ctx.textAlign = 'left'; ctx.fillText('AVG', xc + 8, ya + (ya < padT + 14 ? 10 : -9));
     }
-    // the two Break lines; each glows when the price gets within 15% of the band from it
-    const near = (e: number) => { const L = Math.log(vNow), d = e === bhi ? Math.log(bhi) - L : L - Math.log(blo); return Math.max(0, Math.min(1, 1 - d / (BW * 0.15))); };
+    // the band's two edges: quiet green, orange on the side the price is near or past
     [bhi, blo].forEach(e => {
-      const y = Y(e), g = insNow ? near(e) : 0; if (y < padT - 1 || y > padT + ih + 1) return;
-      ctx.save(); ctx.strokeStyle = C.brk; ctx.globalAlpha = 0.55 + 0.45 * g; ctx.lineWidth = 1.5 + g;
-      if (g > 0) { ctx.shadowColor = C.brk; ctx.shadowBlur = 8 * g; }
-      ctx.setLineDash([6, 4]); ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + iw, y); ctx.stroke(); ctx.restore();
-      tags.push({ y, txt: pct(e), kind: 'edge' });
+      const y = Y(e), warm = e === bhi ? warmHi : warmLo; if (y < padT - 1 || y > padT + ih + 1) return;
+      ctx.strokeStyle = warm ? rgba(C.brk, 0.75) : rgba(C.hold, 0.45); ctx.lineWidth = warm ? 1.5 : 1; ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + iw, y); ctx.stroke();
+      tags.push({ y, txt: pct(e), kind: 'edge', col: warm ? C.brk : C.hold });
     });
     ctx.font = F11; ctx.fillStyle = C.muted; ctx.textAlign = 'center';
     [0, 6, 12, 18, 24].forEach(hh => ctx.fillText(String(hh % 24).padStart(2, '0') + ':00', Math.min(Math.max(X(d0 * DAY + hh), padL + 16), padL + iw - 16), padT + ih + 14));
@@ -98,8 +95,8 @@ function draw(cv: HTMLCanvasElement, ro: HTMLElement | null): View | null {
   // area under the price, in the colour of where it is now
   const pts: [number, number, number][] = []; for (let h = x0; h <= tEnd + 1e-9; h += 0.25) pts.push([X(h), Y(val(h)), h]);
   if (pts.length > 1) {
-    const col = insNow ? C.hold : C.brk, gr = ctx.createLinearGradient(0, padT, 0, padT + ih); gr.addColorStop(0, rgba(col, 0.26)); gr.addColorStop(1, rgba(col, 0));
-    ctx.save(); ctx.beginPath(); ctx.rect(padL, padT, iw, ih); ctx.clip(); ctx.beginPath(); ctx.moveTo(pts[0][0], padT + ih); pts.forEach(p => ctx.lineTo(p[0], p[1])); ctx.lineTo(pts[pts.length - 1][0], padT + ih); ctx.closePath(); ctx.fillStyle = gr; ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.rect(padL, padT, iw, ih); ctx.clip();
+    if (week) { const col = insNow ? C.hold : C.brk, gr = ctx.createLinearGradient(0, padT, 0, padT + ih); gr.addColorStop(0, rgba(col, 0.18)); gr.addColorStop(1, rgba(col, 0)); ctx.beginPath(); ctx.moveTo(pts[0][0], padT + ih); pts.forEach(p => ctx.lineTo(p[0], p[1])); ctx.lineTo(pts[pts.length - 1][0], padT + ih); ctx.closePath(); ctx.fillStyle = gr; ctx.fill(); }
     ctx.lineWidth = 2.25; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     for (let i = 1; i < pts.length; i++) { ctx.strokeStyle = segIn(pts[i][2]) ? C.text : C.brk; ctx.beginPath(); ctx.moveTo(pts[i - 1][0], pts[i - 1][1]); ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke(); }
     ctx.restore();
@@ -117,6 +114,9 @@ function draw(cv: HTMLCanvasElement, ro: HTMLElement | null): View | null {
         ctx.fillStyle = C.brk; ctx.textAlign = 'left'; ctx.fillText(lbl, lx + 6, ly);
       }
     }
+    if (vNow !== mem.lastV) { if (!isNaN(mem.lastV)) mem.ping = now; mem.lastV = vNow; }
+    if (mem.ping && !RM) { const k = (now - mem.ping) / 700; if (k < 1) { ctx.strokeStyle = rgba(col, 0.55 * (1 - k)); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(tx, ty, 4.5 + 10 * (1 - (1 - k) ** 3), 0, 7); ctx.stroke(); } else mem.ping = 0; }
+    ctx.fillStyle = rgba(col, 0.16); ctx.beginPath(); ctx.arc(tx, ty, 9, 0, 7); ctx.fill();
     ctx.fillStyle = col; ctx.beginPath(); ctx.arc(tx, ty, 4.5, 0, 7); ctx.fill(); ctx.strokeStyle = C.page; ctx.lineWidth = 1.5; ctx.stroke();
     const off = Y(vNow) < padT ? '↑ ' : Y(vNow) > padT + ih ? '↓ ' : '';
     tags.push({ y: ty, txt: off + (week ? priceAt(s, tEnd).toFixed(2) + '×' : pct(vNow)), kind: 'price', col, ink: insNow ? C.hink : C.bink });
@@ -131,7 +131,7 @@ function draw(cv: HTMLCanvasElement, ro: HTMLElement | null): View | null {
     if (g.kind === 'edge' && pt && Math.abs(g.y - pt.y) < 20) return;
     const y = Math.max(padT + 9, Math.min(padT + ih - 9, g.y)); ctx.font = g.kind === 'price' ? F12b : F11b; const w = Math.max(ctx.measureText(g.txt).width + 12, 48), x = Math.min(padL + iw + 4, W - w - 1); // a wide tag never runs off the canvas
     if (g.kind === 'price') { ctx.fillStyle = g.col!; ctx.beginPath(); ctx.roundRect(x, y - 11, w, 22, 5); ctx.fill(); ctx.fillStyle = g.ink!; }
-    else { ctx.fillStyle = C.page; ctx.strokeStyle = C.brk; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x, y - 9, w, 18, 5); ctx.fill(); ctx.stroke(); ctx.fillStyle = C.brk; }
+    else { ctx.fillStyle = 'rgba(10,15,22,.92)'; ctx.strokeStyle = rgba(g.col || C.brk, 0.7); ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x, y - 9, w, 18, 6); ctx.fill(); ctx.stroke(); ctx.fillStyle = g.col || C.brk; }
     ctx.textAlign = 'left'; ctx.fillText(g.txt, x + 6, y + 0.5);
   });
   if (mem.flash && !RM) { const k = (now - mem.flash) / 700; if (k < 1) { ctx.fillStyle = rgba(C.brk, 0.22 * (1 - k)); ctx.fillRect(padL, padT, iw, ih); } else mem.flash = 0; }

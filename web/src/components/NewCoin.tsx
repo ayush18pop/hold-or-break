@@ -7,11 +7,14 @@ import { type ChainConfig, connectWallet } from '@/engine/chain';
 import { depositSides, launchCoin, usdcBalance } from '@/engine/launch';
 import { bootAccount, useAccount } from '@/engine/session';
 import { Nav } from './Nav';
+import { MarketCard, type Market } from './MarketCard';
+import { Sky } from './ui';
 import { ConnectSheet } from './ConnectSheet';
 
 const BASE = (process.env.NEXT_PUBLIC_CONFIG_URL || '').replace(/\/config\/?(\?.*)?$/, '');
 const SWITCH = 'Your wallet couldn’t switch to this network. Turn on testnets in its settings, then tap Launch again.';
 
+const Tick = () => <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 const money = (n: number) => (!Number.isFinite(n) ? '0' : n.toLocaleString('en-US', { maximumFractionDigits: n >= 100 ? 0 : 2 }));
 
 export default function NewCoin() {
@@ -105,58 +108,70 @@ export default function NewCoin() {
     : `Launch ${sym}`;
   const disabled = funding || phase === 'go' || (!!you && !broke && !ready);
 
-  if (phase === 'live') return (
-    <div className="hx-page">
-      <Nav active="pool" onConnect={() => setSheet(true)} />
-      <main className="hx-ticket is-live">
-        <p className="hx-eyebrow">Week started</p>
-        <h1>{sym} is live</h1>
-        <p className="hx-lede">Day 1 of 7 is open. You locked {money(sides.usdc)} test USDC, and the pool holds the same value of {sym}.</p>
-        <a className="hx-cta" href={`/launch?pool=${poolId}`}>Open {sym}</a>
-        <a className="hx-text" href="/">Back to the markets</a>
-      </main>
-    </div>
-  );
+  const TX = [
+    { k: 'Deploying', l: `Deploy ${sym}` }, { k: 'Minting', l: `Mint ${sym} for the pool` }, { k: 'Approving', l: 'Approve both tokens' },
+    { k: 'Opening', l: 'Open the pool at $1' }, { k: 'Depositing', l: 'Deposit both sides' }, { k: 'Registering', l: 'Register the market' },
+  ];
+  const at = TX.findIndex(x => step.startsWith(x.k)), cur = phase === 'live' ? TX.length : at;
+  const preview: Market = { which: 'preview', ticker: sym, day: 0, hod: 0, phase: 'open', move: 1, inside: true, chance: null, hold: 0, brk: 0, payHold: 1, payBreak: 1, closesInHours: 18, lpsPaid: 0, results: [], priceUSD: 1 };
+  const done1 = !!name.trim() && !!ticker.trim(), done2 = usdc > 0 && (bal == null || usdc <= bal);
 
   return (
-    <div className="hx-page">
-      <Nav active="pool" onConnect={() => setSheet(true)} />
-      <main className="hx-ticket">
-        <a className="hx-back" href="/">← Markets</a>
-        <h1>Launch a coin</h1>
-        <p className="hx-lede">A 7-day Hold or Break. You lock USDC, and the pool starts at $1.</p>
+    <div className="hx-page v7">
+      <Sky />
+      <Nav active="pool" onConnect={() => setSheet(true)} net={cfg?.network} />
+      <main className="np7">
+        <div className="np7-form">
+          <a className="back7" href="/">← Markets</a>
+          <h1>{phase === 'live' ? <>{sym} is live</> : 'Launch a coin'}</h1>
+          <p className="lede">{phase === 'live' ? <>Day 1 of 7 is open. You locked {money(sides.usdc)} test USDC, and the pool holds the same value of {sym}.</> : 'A 7-day Hold or Break. You lock test USDC, and the pool starts at $1.'}</p>
 
-        <div className="hx-fields">
-          <label>Name<input value={name} maxLength={32} placeholder="Frog Token" disabled={phase === 'go'} onChange={e => setName(e.target.value)} /></label>
-          <label>Ticker<input value={ticker} maxLength={10} placeholder="FROG" disabled={phase === 'go'} onChange={e => setTicker(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} /></label>
-        </div>
+          {phase !== 'live' && <ol className="steps7">
+            <li className={done1 ? 'ok' : 'on'}>
+              <span className="no" aria-hidden="true">{done1 ? <Tick /> : 1}</span>
+              <div><h2>Name your coin</h2>
+                <div className="hx-fields">
+                  <label>Name<input value={name} maxLength={32} placeholder="Frog Token" disabled={phase === 'go'} onChange={e => setName(e.target.value)} /></label>
+                  <label>Ticker<input value={ticker} maxLength={10} placeholder="FROG" disabled={phase === 'go'} onChange={e => setTicker(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} /></label>
+                </div>
+              </div>
+            </li>
+            <li className={done1 && done2 ? 'ok' : done1 ? 'on' : ''}>
+              <span className="no" aria-hidden="true">{done1 && done2 ? <Tick /> : 2}</span>
+              <div><h2>Lock liquidity</h2>
+                <label className="hx-amount amt7">
+                  <div><b>$</b><input inputMode="decimal" aria-label="test USDC to lock" disabled={phase === 'go'} value={Number.isFinite(usdc) ? String(usdc) : ''}
+                    onChange={e => { setTouched(true); const n = Number(e.target.value.replace(/[^0-9.]/g, '')); setUsdc(Number.isFinite(n) ? n : 0); }} /></div>
+                  <small>test USDC{you && bal != null ? <> · balance <span className="num">{money(bal)}</span></> : ''}</small>
+                </label>
+                <dl className="hx-rows">
+                  <div><dt>You also lock</dt><dd className="num">{money(sides.usdc)} {sym} at $1</dd></div>
+                  <div><dt>Pool</dt><dd>full range, 0.30% fee</dd></div>
+                  <div><dt>On this testnet</dt><dd>a day is {dayMin} min</dd></div>
+                </dl>
+              </div>
+            </li>
+            <li className={phase === 'go' ? 'on' : ''}>
+              <span className="no" aria-hidden="true">3</span>
+              <div><h2>Deploy</h2>
+                {phase === 'go' ? <ul className="tx7">{TX.map((x, i) => <li key={x.k} className={i < cur ? 'ok' : i === cur ? 'on' : ''}><span aria-hidden="true">{i < cur ? <Tick /> : i === cur ? <i className="spin" /> : null}</span>{x.l}</li>)}</ul>
+                  : <p className="hx-muted">Your wallet asks a few times: the token, the pool, then both deposits.</p>}
+              </div>
+            </li>
+          </ol>}
 
-        <label className="hx-amount">
-          <span>You lock</span>
-          <div>
-            <b>$</b>
-            <input inputMode="decimal" aria-label="test USDC to lock" disabled={phase === 'go'} value={Number.isFinite(usdc) ? String(usdc) : ''}
-              onChange={e => { setTouched(true); const n = Number(e.target.value.replace(/[^0-9.]/g, '')); setUsdc(Number.isFinite(n) ? n : 0); }} />
+          <div className="hx-pin">
+            {phase === 'live' ? <><a className="btn-p" href={`/launch?pool=${poolId}`}>Open {sym}</a><a className="btn-t" href="/">Back to the markets</a></>
+              : <button type="button" className="btn-p" disabled={disabled} onClick={() => void go()}>{phase === 'go' && <i className="spin" aria-hidden="true" />}{cta}</button>}
+            {step && phase !== 'go' && <p className="hx-muted hx-small">{step}</p>}
+            {err && <p key={err} className="hx-err shake" role="alert">{err}</p>}
           </div>
-          <small>test USDC{you && bal != null ? ` · balance ${money(bal)}` : ''}</small>
-        </label>
-
-        <dl className="hx-rows">
-          <div><dt>You also get</dt><dd>{sym} for the other side, at $1</dd></div>
-          <div><dt>Quote</dt><dd>test USDC</dd></div>
-          <div><dt>This testnet</dt><dd>a day is {dayMin} min</dd></div>
-        </dl>
-
-        <details className="hx-details">
-          <summary>Details</summary>
-          <p>Full-range pool, fee 0.30%. The hook starts the clock when the pool opens. Day 1’s band is ±2% around the start price. Anyone can bet on it like any other launch.</p>
-        </details>
-
-        <div className="hx-pin">
-          <button type="button" className="hx-cta" disabled={disabled} onClick={() => void go()}>{cta}</button>
-          {step && <p className="hx-muted hx-small">{step}</p>}
-          {err && <p className="hx-err" role="alert">{err}</p>}
         </div>
+        <aside className="np7-prev" aria-label="Preview of your market">
+          <p className="lbl">{phase === 'live' ? 'Your market' : 'Preview'}</p>
+          <MarketCard m={preview} path={{ day: 0, pts: [[0, 1], [0.2, 1]], lo: 0.98, hi: 1.02 }} preview />
+          <p className="hx-muted hx-small">This is the card people see on Markets. Odds fill in as bets arrive.</p>
+        </aside>
       </main>
       <ConnectSheet open={sheet} cfg={cfg} onClose={() => setSheet(false)} onConnected={() => setSheet(false)} />
     </div>

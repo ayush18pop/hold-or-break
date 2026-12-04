@@ -1,87 +1,133 @@
 'use client';
-/* The landing page. Hero (what the game is, the live numbers), this week's launches as cards (design/options:
-   Polymarket-style grid), how a day works. Data: the game server's GET /markets, refreshed every 4 s. */
-import { useEffect, useMemo, useState } from 'react';
-import { fmt$, pc, left } from '@/engine/model';
+/* The landing page (design/DESIGN-v7.md, S1 pick B): the copy on the left, the most awake live market on the right as a
+   small match centre, a rail of every market's score, then the cards. With no game server (or every week over) the
+   right side plays one recorded launch day once instead (pick C), with Replay. Data: GET /markets every 4 s; today's
+   price paths from the chain's Swap logs (engine/paths.ts), so the backend is unchanged. */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { fmt$, pc, left, SC, bandOf, moveAt, DAY } from '@/engine/model';
 import type { ChainConfig } from '@/engine/chain';
 import { userMarkets } from '@/engine/launch';
+import { dayPaths, type DayPath } from '@/engine/paths';
+import { shown as above } from '@/engine/floors';
 import { bootAccount } from '@/engine/session';
-import paths from '@/data/launch-paths.json';
 import { Nav } from './Nav';
 import { ConnectSheet } from './ConnectSheet';
+import { MarketCard, Chance, Sides, BandBar, marketHref, statusLine, type Market } from './MarketCard';
+import { BandSpark, Num, Ring, Sky, TokenAvatar } from './ui';
 
-type Market = {
-  which: string; ticker: string; poolId?: string; day: number; hod: number; phase: 'open' | 'paused' | 'closed' | 'over';
-  move?: number; weekMove?: number; inside?: boolean; chance?: number | null; hold?: number; brk?: number; payHold?: number; payBreak?: number;
-  closesInHours?: number; settlesInHours?: number; lpsPaid: number; results: ('held' | 'broke' | null)[]; priceUSD: number;
-};
 type Markets = { network: string; launches: Market[] };
 type Filter = 'all' | 'open' | 'settled';
 
 const BASE = (process.env.NEXT_PUBLIC_CONFIG_URL || '').replace(/\/config\/?(\?.*)?$/, '');
-const href = (m: Market, side?: 'hold' | 'break') => {
-  const q = m.which.startsWith('0x') ? `pool=${m.which}` : `launch=${m.which}`;
-  return `/launch?${q}${side ? `&side=${side}` : ''}`;
-};
 const ORDER = { open: 0, paused: 1, closed: 2, over: 3 } as const;
-const moveWord = (r: number) => { const p = (r - 1) * 100; return Math.abs(p) < 0.05 ? 'flat' : `${p > 0 ? 'up' : 'down'} ${Math.abs(p) < 9.95 ? Math.abs(p).toFixed(1) : Math.round(Math.abs(p))}%`; };
-const price = (p: number) => (p < 0.01 ? `$${p.toPrecision(3)}` : `$${p.toFixed(4)}`);
+const key = (m: Market) => (m.poolId || m.which).toLowerCase();
 
-function Card({ m }: { m: Market }) {
-  if (m.phase === 'over') {
-    const held = m.results.filter(r => r === 'held').length, broke = m.results.filter(r => r === 'broke').length;
-    return (
-      <article className="hx-card is-over">
-        <header><span className="hx-tok">{m.ticker[0]}</span><div><h3><a href={href(m)}>{m.ticker} week over</a></h3><p>{m.weekMove ? `${moveWord(m.weekMove)} since launch` : 'Settled'}</p></div></header>
-        <div className="hx-days" aria-label={`${held} held, ${broke} broke`}>{m.results.map((r, d) => <i key={d} className={r || ''} />)}</div>
-        <footer><span>{held} held · {broke} broke</span><span>LPs earned {fmt$(m.lpsPaid)}</span></footer>
-      </article>
-    );
-  }
-  const p = m.chance ?? null, pot = (m.hold ?? 0) + (m.brk ?? 0);
-  const status = m.phase === 'open' ? `Closes in ${left(m.closesInHours ?? 0)}` : m.phase === 'paused' ? 'Outside its band' : `Settles in ${left(m.settlesInHours ?? 0)}`;
+/** Adds `in` once the element scrolls into view, so a drawing plays once when it is seen, never on a loop. */
+function useSeen<T extends HTMLElement>() {
+  const ref = useRef<T>(null), [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = ref.current; if (!el || seen) return;
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { setSeen(true); io.disconnect(); } }, { threshold: 0.35 });
+    io.observe(el); return () => io.disconnect();
+  }, [seen]);
+  return [ref, seen] as const;
+}
+
+/* ---------- hero, live: the most awake market as a small match centre ---------- */
+function HeroMarket({ m, path }: { m: Market; path?: DayPath }) {
   return (
-    <article className="hx-card">
+    <figure className="hero-m glass">
       <header>
-        <span className="hx-tok">{m.ticker[0]}</span>
-        <div><h3><a href={href(m)}>Will {m.ticker} hold today?</a></h3><p>Day {m.day + 1} of 7 · {moveWord(m.move ?? 1)} · {status}</p></div>
-      </header>
-      <div className="hx-chance">
-        {p != null ? <><b className={p >= 0.5 ? 'b' : p <= 0.3 ? 'h' : ''}>{pc(p)}</b><span>chance it breaks</span></>
-          : <><b className={m.inside ? 'h' : 'b'}>{m.inside ? 'In' : 'Out'}</b><span>of its band</span></>}
-      </div>
-      {p != null && <div className="hx-bar" aria-hidden="true"><i className="h" style={{ flexGrow: Math.max(1 - p, 0.02) }} /><i className="b" style={{ flexGrow: Math.max(p, 0.02) }} /></div>}
-      {m.phase === 'open' ? (
-        <div className="hx-sides">
-          <a className="hx-side h" href={href(m, 'hold')}><span>Hold</span><small>{m.payHold!.toFixed(2)}×</small></a>
-          <a className="hx-side b" href={href(m, 'break')}><span>Break</span><small>{(m.brk ?? 0) < 1 ? 'be first' : m.payBreak!.toFixed(2) + '×'}</small></a>
+        <TokenAvatar ticker={m.ticker} size={44} />
+        <div>
+          <span className="live-tag"><i />Live now</span>
+          <h2><a href={marketHref(m)}>Will {m.ticker} hold today?</a></h2>
+          <p>{m.phase === 'open' && <Ring frac={(m.closesInHours ?? 0) / 18} warn={(m.closesInHours ?? 0) < 0.8} />}Day {Math.min(7, m.day + 1)} of 7 · {statusLine(m)}</p>
         </div>
-      ) : (
-        <p className="hx-paused">{m.phase === 'paused' ? 'Bets pause outside the band and reopen when it returns.' : 'Bets closed. The average from 18:00 decides.'}</p>
-      )}
-      <footer><span>{pot >= 1 ? `${fmt$(pot)} in today’s pot` : 'No bets yet today'}</span><span>{price(m.priceUSD)}</span></footer>
-    </article>
+        <div className="hero-ch"><Chance m={m} big /></div>
+      </header>
+      {path ? <BandSpark pts={path.pts} lo={path.lo} hi={path.hi} height={200} axis /> : <div className="bspark ghost" style={{ height: 200 }} />}
+      {m.phase === 'open' ? <Sides m={m} /> : m.phase === 'paused' ? <BandBar m={m} path={path} />
+        : <a className="hero-open" href={marketHref(m)}>Bets closed · the 18:00–24:00 average decides in <span className="num">{left(m.settlesInHours ?? 0)}</span><b>Watch it settle →</b></a>}
+    </figure>
   );
 }
 
-function Spark() {
-  const closes = (paths as { pump: { closes: number[] } }).pump.closes;
-  const pts = closes.filter((_, i) => i % 4 === 0);
-  const min = Math.min(...pts), max = Math.max(...pts);
-  const w = 640, h = 180;
-  const d = pts.map((v, i) => `${i ? 'L' : 'M'}${((i / (pts.length - 1)) * w).toFixed(1)} ${(h - 14 - ((v - min) / (max - min)) * (h - 36)).toFixed(1)}`).join(' ');
+/* ---------- hero, offline: one recorded day of PANGEA, played once ---------- */
+function sceneDay() {
+  const s = SC.pump; if (!s) return null;
+  for (let d = 1; d < 7; d++) {
+    const [lo, hi] = bandOf(s, d), pts: [number, number][] = [];
+    for (let h = 0; h <= 24; h += 0.25) pts.push([h, moveAt(s, d * DAY + Math.min(h, 23.99), d)]);
+    if (pts.some(([, v]) => v < lo || v > hi) && pts.every(([, v]) => v > lo * lo && v < hi * hi)) return { d, pts, lo, hi };
+  }
+  return null;
+}
+function HeroScene({ why }: { why: string }) {
+  const sc = useMemo(sceneDay, []), [n, setN] = useState(0), [ref, seen] = useSeen<HTMLElement>();
+  if (!sc) return null;
+  const broke = sc.pts.some(([h, v]) => h >= 18 && (v < sc.lo || v > sc.hi));
   return (
-    <figure className="hx-spark">
-      <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label="PANGEA’s price across its recorded first week"><path d={d} /></svg>
-      <figcaption><b>PANGEA, recorded week one</b><span>The simulator plays it through, one day at a time.</span></figcaption>
+    <figure className="hero-m glass scene" ref={ref}>
+      <header>
+        <TokenAvatar ticker="PANGEA" size={44} />
+        <div><span className="live-tag off">Recorded</span><h2>PANGEA, day {sc.d + 1} of its launch week</h2><p>{why}</p></div>
+      </header>
+      <div className="scene-chart">
+        {seen && <BandSpark key={n} pts={sc.pts} lo={sc.lo} hi={sc.hi} height={200} axis draw label={`PANGEA day ${sc.d + 1}: the price left its band`} />}
+        {seen && <span key={'s' + n} className={`stamp7 ${broke ? 'b' : 'h'}`}>{broke ? 'Broke' : 'Held'}</span>}
+      </div>
+      <footer className="scene-f"><span>{broke ? 'Break bettors won this day. 30% of the Hold side went to the pool’s LPs.' : 'Hold bettors won this day. 30% of the Break side went to the pool’s LPs.'}</span><button type="button" className="btn-q" onClick={() => setN(k => k + 1)}>Replay</button><a className="btn-q" href="/sim">Play the week</a></footer>
     </figure>
+  );
+}
+
+/* ---------- the live rail: every market's score, Cricbuzz-style ---------- */
+function Rail({ list }: { list: Market[] }) {
+  if (list.length < 2) return null;
+  return (
+    <nav className="rail7" aria-label="Every market now">
+      {list.map(m => (
+        <a key={m.which} href={marketHref(m)} className="chip7">
+          <TokenAvatar ticker={m.ticker} size={22} /><b>{m.ticker}</b>
+          {m.phase === 'over' ? <span className="mut">week over</span> : <>
+            <span className="mut num">D{Math.min(7, m.day + 1)}</span>
+            {m.phase === 'open' && m.chance != null ? <span className={`num ${m.chance >= 0.5 ? 'b' : m.chance <= 0.3 ? 'h' : ''}`}><Num value={Math.round(m.chance * 100)} text={pc(m.chance)} /></span>
+              : m.phase === 'paused' ? <span className="b">out</span>
+              : m.phase === 'closed' ? <span className={m.inside !== false ? 'h' : 'b'}>{m.inside !== false ? 'holding' : 'breaking'}</span> : null}
+            <span className="mut num">{m.phase === 'open' ? left(m.closesInHours ?? 0) : m.phase === 'closed' ? left(m.settlesInHours ?? 0) : ''}</span>
+          </>}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/* ---------- how a day works: three small drawings that draw once when seen ---------- */
+function How() {
+  const [ref, seen] = useSeen<HTMLElement>();
+  return (
+    <section ref={ref} className={`how7${seen ? ' in' : ''}`} aria-label="How a day works">
+      <div className="glass">
+        <svg viewBox="0 0 120 56" aria-hidden="true"><rect x="2" y="16" width="116" height="24" rx="4" className="hz" /><path d="M2 30 C20 22 32 36 46 28 S74 20 86 30 S108 36 118 26" className="dl" /></svg>
+        <h3>Pick a side</h3><p><b className="h">Hold</b> if the price stays inside today’s band. <b className="b">Break</b> if it leaves.</p>
+      </div>
+      <div className="glass">
+        <svg viewBox="0 0 120 56" aria-hidden="true"><circle cx="60" cy="28" r="22" className="ck" /><path d="M60 28 V12 M60 28 L44 28" className="dl" /><circle cx="60" cy="28" r="2.5" className="dot" /></svg>
+        <h3>Bet before 18:00</h3><p>Bets pause while the price is outside the band, and reopen when it comes back.</p>
+      </div>
+      <div className="glass">
+        <svg viewBox="0 0 120 56" aria-hidden="true"><rect x="2" y="22" width="116" height="12" rx="6" className="tr" /><rect x="2" y="22" width="81" height="12" rx="6" className="sp70" /><rect x="85" y="22" width="33" height="12" rx="6" className="sp30" /></svg>
+        <h3>18:00 to midnight decides</h3><p>The average price settles it. Winners split 70% of the losing side; 30% goes to the pool’s LPs.</p>
+      </div>
+    </section>
   );
 }
 
 export default function Home() {
   const [data, setData] = useState<Markets | null>(null), [fails, setFails] = useState(0), [filter, setFilter] = useState<Filter>('all');
   const [cfg, setCfg] = useState<ChainConfig | null>(null), [sheet, setSheet] = useState(false);
-  const [extra, setExtra] = useState<Market[]>([]);
+  const [extra, setExtra] = useState<Market[]>([]), [paths, setPaths] = useState<Record<string, DayPath>>({});
 
   useEffect(() => {
     void bootAccount();
@@ -89,8 +135,10 @@ export default function Home() {
     let on = true;
     const load = async () => { try { const r = await fetch(`${BASE}/markets`); if (!r.ok) throw new Error(); const j = await r.json(); if (on) { setData(j); setFails(0); } } catch { if (on) setFails(f => f + 1); } };
     void load(); const id = setInterval(load, 4000);
+    const back = () => { if (document.visibilityState === 'visible') void load(); };
+    document.addEventListener('visibilitychange', back);
     void fetch(`${BASE}/config`).then(r => r.json()).then(c => on && setCfg(c)).catch(() => {});
-    return () => { on = false; clearInterval(id); };
+    return () => { on = false; clearInterval(id); document.removeEventListener('visibilitychange', back); };
   }, []);
 
   useEffect(() => {
@@ -105,53 +153,74 @@ export default function Home() {
 
   const list = useMemo(() => {
     const seen = new Set((data?.launches || []).map(m => (m.poolId || '').toLowerCase()));
-    const more = extra.filter(m => !seen.has((m.poolId || m.which).toLowerCase()));
+    const more = extra.filter(m => !seen.has(key(m)));
     return [...(data?.launches || []), ...more].sort((a, b) => ORDER[a.phase] - ORDER[b.phase] || (b.chance ?? 0) - (a.chance ?? 0));
   }, [data, extra]);
+
+  // today's paths, read again with each /markets read (only new blocks are fetched)
+  const busy = useRef(false);
+  useEffect(() => {
+    if (!cfg || busy.current) return;
+    const items = list.filter(m => m.poolId && m.phase !== 'over').map(m => ({ id: m.poolId!, day: m.day, hod: m.hod }));
+    if (!items.length) return;
+    busy.current = true;
+    dayPaths(cfg, items).then(p => setPaths(old => { const o: Record<string, DayPath> = { ...old }; for (const [k, v] of Object.entries(p)) o[k.toLowerCase()] = v; return o; }))
+      .catch(() => {}).finally(() => { busy.current = false; });
+  }, [cfg, list]);
+
   const isOpen = (m: Market) => m.phase === 'open' || m.phase === 'paused';
   const counts = { all: list.length, open: list.filter(isOpen).length, settled: list.filter(m => m.phase === 'over').length };
-  const shown = list.filter(m => filter === 'all' || (filter === 'open' ? isOpen(m) : m.phase === 'over'));
-  const live = list.filter(m => m.phase !== 'over').length;
+  const visible = list.filter(m => filter === 'all' || (filter === 'open' ? isOpen(m) : m.phase === 'over'));
+  const live = list.filter(m => m.phase !== 'over');
   const potToday = list.reduce((a, m) => a + (m.hold ?? 0) + (m.brk ?? 0), 0);
   const lps = list.reduce((a, m) => a + m.lpsPaid, 0);
   const offline = !BASE || fails >= 2;
+  const top = live[0];
+  // the page's light follows the top market: calm, awake (a real chance of breaking), out of its band, the deciding hours, or over
+  const mood = !top ? (data ? 'over' : 'calm') : top.phase === 'paused' ? 'out' : top.phase === 'closed' ? 'final' : (top.chance ?? 0) >= 0.3 ? 'awake' : 'calm';
+  useEffect(() => { document.documentElement.dataset.mood = mood; }, [mood]);
+  const filters = (['all', 'open', 'settled'] as Filter[]).filter(f => f === 'all' || counts[f] > 0);
 
   return (
-    <div className="hx-page">
-      <Nav active="markets" onConnect={() => setSheet(true)} />
+    <div className="hx-page v7">
+      <Sky />
+      <Nav active="markets" onConnect={() => setSheet(true)} net={data?.network} />
 
-      <section className="hx-hero">
-        <div className="hx-hero-copy">
-          <p className="hx-eyebrow">A 7-day launch game on Unichain Sepolia</p>
-          <h1>Will the price hold, or break?</h1>
-          <p className="hx-lede">Each day, bet whether a new token’s price stays inside its band. The losing side pays the winners, and 30% goes to the people who fund the pool.</p>
-          <div className="hx-actions">
-            <a className="hx-cta" href="#markets">See this week’s launches</a>
-            <a className="hx-secondary" href="/new">Launch a coin</a>
-            <a className="hx-text" href="/sim">Try the simulator</a>
+      <section className="hero7">
+        <div className="hero-copy">
+          <p className="eyebrow">A 7-day launch game on Unichain</p>
+          <h1>Will the price <span className="h">hold</span>, or <span className="b">break</span>?</h1>
+          <p className="lede">Each day, bet whether a new token’s price stays inside its band. The losing side pays the winners, and 30% goes to the people who fund the pool.</p>
+          <div className="hero-act">
+            <a className="btn-p" href="#markets">See this week’s launches</a>
+            <a className="btn-t" href="/new">Launch a coin</a>
+            <a className="btn-t" href="/sim">Try the simulator</a>
           </div>
-          {data && (live > 0 || potToday >= 1000 || lps >= 1000) && (
-            <dl className="hx-stats">
-              {live > 0 && <div><dt>Live launches</dt><dd>{live}</dd></div>}
-              {potToday >= 1000 && <div><dt>Bet today</dt><dd>{fmt$(potToday)}</dd></div>}
-              {lps >= 1000 && <div><dt>Paid to LPs</dt><dd>{fmt$(lps)}</dd></div>}
+          {data && (live.length > 0 || above('heroUSD', potToday) || above('heroUSD', lps)) && (
+            <dl className="stats7">
+              {live.length > 0 && <div><dt>Live launches</dt><dd className="num">{live.length}</dd></div>}
+              {above('heroUSD', potToday) && <div><dt>Bet today</dt><dd className="num"><Num value={Math.round(potToday)} text={fmt$(potToday)} /></dd></div>}
+              {above('heroUSD', lps) && <div><dt>Paid to LPs</dt><dd className="num"><Num value={Math.round(lps)} text={fmt$(lps)} /></dd></div>}
             </dl>
           )}
         </div>
-        <Spark />
+        {top && !offline ? <HeroMarket m={top} path={top.poolId ? paths[top.poolId.toLowerCase()] : undefined} />
+          : data && !offline ? <HeroScene why="Every launch this week is over. Here is how a day plays out." />
+          : offline ? <HeroScene why="Live launches are offline. Here is how a day plays out." />
+          : <div className="hero-m glass ghost" aria-hidden="true" />}
       </section>
 
-      <section id="markets" className="hx-markets" aria-label="This week’s launches">
-        <div className="hx-markets-h">
-          <div>
-            <h2>This week’s launches</h2>
-            <p>Pick a day, pick a side, bet before 18:00.</p>
-          </div>
-          {data && list.length > 1 && (
-            <div className="hx-filters" role="group" aria-label="Filter launches">
-              {(['all', 'open', 'settled'] as Filter[]).filter(f => f === 'all' || counts[f] > 0).map(f => (
+      {data && !offline && <Rail list={list} />}
+
+      <section id="markets" className="mk7" aria-label="This week’s launches">
+        <div className="mk7-h">
+          <div><h2>This week’s launches</h2><p>Pick a day, pick a side, bet before 18:00.</p></div>
+          {data && list.length > 1 && filters.length > 1 && (
+            <div className="seg7" role="group" aria-label="Filter launches" style={{ ['--i' as string]: filters.indexOf(filter), ['--n' as string]: filters.length }}>
+              <i aria-hidden="true" />
+              {filters.map(f => (
                 <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                  {f === 'all' ? 'All' : f === 'open' ? 'Open' : 'Settled'} <span>{counts[f]}</span>
+                  {f === 'all' ? 'All' : f === 'open' ? 'Open' : 'Settled'} <span className="num">{counts[f]}</span>
                 </button>
               ))}
             </div>
@@ -159,26 +228,20 @@ export default function Home() {
         </div>
 
         {!data && offline && (
-          <div className="hx-offline">
-            <b>Live launches are offline right now.</b>
-            <p>{BASE ? 'The game server isn’t answering. We keep trying.' : 'This build has no game server connected.'} A recorded week still plays in the simulator.</p>
-            <a className="hx-cta" href="/sim">Open the simulator</a>
+          <div className="off7 glass">
+            <div><b>A recorded week plays in the simulator.</b><p>{BASE ? 'The game server isn’t answering; this page keeps trying.' : 'This build has no game server connected.'}</p></div>
+            <a className="btn-p" href="/sim">Open the simulator</a>
           </div>
         )}
-        {!data && !offline && <p className="hx-muted">Loading the launches…</p>}
-        {data && shown.length === 0 && <p className="hx-muted">No launches match this filter.</p>}
-        {data && shown.length > 0 && <div className="hx-grid">{shown.map(m => <Card key={m.which} m={m} />)}</div>}
+        {!data && !offline && <div className="grid7">{[0, 1, 2].map(i => <div key={i} className="mc7 ghost" />)}</div>}
+        {data && visible.length > 0 && <div className="grid7">{visible.map((m, i) => <div key={m.which} className="rise" style={{ animationDelay: `${Math.min(i, 6) * 40}ms` }}><MarketCard m={m} path={m.poolId ? paths[m.poolId.toLowerCase()] : undefined} /></div>)}</div>}
       </section>
 
-      <section className="hx-how" aria-label="How a day works">
-        <div><span>1</span><h3>Pick a side</h3><p><b className="h">Hold</b> if the price stays inside today’s band. <b className="b">Break</b> if it leaves.</p></div>
-        <div><span>2</span><h3>Bet before 18:00</h3><p>Bets pause while the price is outside the band, and reopen when it comes back.</p></div>
-        <div><span>3</span><h3>Watch 18:00 to midnight</h3><p>The average price decides. Winners split the losing side; 30% goes to the pool’s LPs.</p></div>
-      </section>
+      <How />
 
-      <footer className="hx-foot">
-        <span>Hold or Break · test network, no real money</span>
-        <span>Unichain Sepolia</span>
+      <footer className="foot7">
+        <span>Hold or Break · a test network, no real money</span>
+        <a href="/sim">Simulator</a><a href="/new">Launch a coin</a>
       </footer>
 
       <ConnectSheet open={sheet} cfg={cfg} onClose={() => setSheet(false)} onConnected={() => setSheet(false)} />

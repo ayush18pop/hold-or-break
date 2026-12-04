@@ -3,6 +3,7 @@
 const DEMO = process.env.DEMO_URL || 'http://127.0.0.1:5173';
 export default {
   reactStrictMode: true,
+  devIndicators: false,
   async rewrites() {
     return [
       { source: '/rpc', destination: `${DEMO}/rpc` },

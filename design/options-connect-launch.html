@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hold or Break options</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,560;12..96,700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:#0d0f13;--card:#14171d;--raised:#1b1f27;--line:#272c36;--line2:#323846;
+  --text:#eef0f4;--muted:#98a0ae;--faint:#6b7280;
+  --hold:#35d49a;--hold-soft:rgba(53,212,154,.12);--brk:#ff6b3d;
+  --studio:#16181d;--ease:cubic-bezier(.23,1,.32,1);
+  --f-head:"Bricolage Grotesque",ui-sans-serif,sans-serif;
+  --f-body:Manrope,ui-sans-serif,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--studio);color:var(--text);font:400 14px/1.45 var(--f-body)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:active:not(:disabled){transform:scale(.97)}
+button:disabled{cursor:default;transform:none;opacity:.55}
+.studio{display:grid;grid-template-columns:minmax(0,1fr) 380px;min-height:100vh}
+.stage{padding:20px 20px 48px;display:flex;flex-direction:column;align-items:center;gap:16px}
+.bar{width:min(1040px,100%);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar .sp{flex:1}
+.seg{display:inline-flex;background:#101217;border:1px solid var(--line);border-radius:8px;padding:2px;height:32px}
+.seg button{height:26px;padding:0 10px;border-radius:6px;color:var(--muted);font:600 12px var(--f-body)}
+.seg button[aria-pressed="true"]{background:var(--raised);color:var(--text)}
+.rec{font:700 10px/1 var(--f-body);letter-spacing:.06em;color:var(--page);background:var(--text);border-radius:999px;padding:3px 6px;margin-left:6px}
+.device{background:var(--page);border:1px solid var(--line2);position:relative;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.35)}
+.device.phone{width:390px;height:844px;border-radius:36px}
+.device.laptop{width:min(1040px,100%);height:720px;border-radius:16px}
+.screen{height:100%;overflow:auto}
+.screen::-webkit-scrollbar{width:0}
+.pad{padding:0 16px}
+.hm-top{display:flex;align-items:center;gap:10px;padding:14px 16px}
+.logo{font:700 18px/1 var(--f-head);letter-spacing:-.02em;display:flex;align-items:center;gap:8px}
+.logo i{width:22px;height:22px;border-radius:50%;background:url(https://hold-or-break.vercel.app/mark.png) center/cover no-repeat;display:block}
+.sp{flex:1}
+.ghost{height:36px;padding:0 12px;border-radius:999px;color:var(--muted);font:600 13px var(--f-body)}
+.wallet{height:36px;padding:0 14px;border-radius:999px;background:var(--text);color:var(--page);font:700 13px var(--f-body)}
+.wallet.on{background:var(--card);color:var(--text);border:1px solid var(--line);display:inline-flex;align-items:center;gap:8px}
+.wallet.warn{background:transparent;color:var(--text);border:1px solid var(--brk)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--hold)}
+.dot.dim{background:var(--muted)}
+h1.hero{margin:8px 16px 0;font:700 28px/1.15 var(--f-head);letter-spacing:-.02em}
+.sub{margin:8px 16px 16px;color:var(--muted);font-size:14px}
+.chips{display:flex;gap:8px;padding:0 16px 12px;overflow:auto}
+.chips span{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);color:var(--muted);font:600 12px var(--f-body);display:inline-flex;align-items:center}
+.chips span.on{background:var(--raised);color:var(--text);border-color:var(--line2)}
+.grid{display:grid;gap:10px;padding:0 16px 24px}
+.device.laptop .grid{grid-template-columns:1fr 1fr 1fr}
+.mk{border:1px solid var(--line);background:rgba(255,255,255,.03);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.mk.new{animation:wipe .45s var(--ease)}
+@keyframes wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.mk b{font:600 15px/1.25 var(--f-head)}
+.mk .row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mk .q{color:var(--faint);font-size:12px}
+.mk .pc{font:700 22px/1 var(--f-head)}
+.mk .pc.h{color:var(--hold)}
+.foot{display:flex;justify-content:space-between;color:var(--faint);font-size:12px}
+.scrim{position:absolute;inset:0;background:rgba(5,6,8,.62);backdrop-filter:blur(2px)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line2);border-radius:20px 20px 0 0;padding:8px 16px 20px;animation:up .28s var(--ease)}
+.device.laptop .sheet{left:50%;right:auto;bottom:auto;top:50%;width:420px;transform:translate(-50%,-50%);border:1px solid var(--line2);border-radius:20px;animation:pop .22s var(--ease)}
+@keyframes up{from{transform:translateY(16px);opacity:.6}to{transform:none;opacity:1}}
+@keyframes pop{from{transform:translate(-50%,-46%) scale(.96);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+.grab{width:36px;height:4px;border-radius:4px;background:var(--line2);margin:6px auto 12px}
+.device.laptop .grab{display:none}
+.sheet h2,.ticket h2{margin:0;font:700 22px/1.15 var(--f-head);letter-spacing:-.02em}
+.fact{margin:6px 0 14px;color:var(--muted);font-size:13px}
+.wrow{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--raised);border:1px solid var(--line)}
+.wrow .mark{width:32px;height:32px;border-radius:8px;background:var(--page);display:grid;place-items:center;font:700 12px var(--f-head)}
+.wrow b{display:block;font:600 14px var(--f-head)}
+.wrow span{color:var(--faint);font-size:12px}
+.cta{width:100%;height:48px;border-radius:12px;background:var(--text);color:var(--page);font:700 15px var(--f-body);margin-top:14px}
+.cta.hold{background:var(--hold);color:#06261a}
+.quiet{display:block;width:100%;text-align:center;margin-top:10px;color:var(--muted);font:600 13px var(--f-body)}
+.err{margin-top:10px;color:var(--text);font-size:13px;line-height:1.4}
+.toast{position:absolute;left:16px;right:16px;bottom:16px;background:var(--raised);border:1px solid var(--line2);border-radius:12px;padding:12px 14px;font-size:13px;animation:up .2s var(--ease)}
+.device.laptop .toast{left:auto;right:16px;width:280px;bottom:16px}
+.full{height:100%;display:flex;flex-direction:column;justify-content:flex-end;padding:24px 20px 28px;background:
+  radial-gradient(600px 240px at 50% 18%, rgba(255,255,255,.05), transparent 70%), var(--page)}
+.full .mid{margin-bottom:auto;padding-top:28%}
+.list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.list button{height:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);text-align:left;padding:0 12px;font:600 14px var(--f-head)}
+.ticket{padding:8px 16px 96px}
+.back{color:var(--muted);font:600 13px var(--f-body);height:36px;padding:0}
+.fields{display:grid;grid-template-columns:1fr 96px;gap:8px;margin-top:14px}
+label.f{display:flex;flex-direction:column;gap:6px;font:600 11px/1 var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+label.f input,label.f .box{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--raised);padding:0 12px;font:600 18px var(--f-head);color:var(--text);letter-spacing:0;text-transform:none}
+.amt{margin-top:18px}
+.amt .box{height:72px;display:flex;align-items:center;font:700 40px/1 var(--f-head);letter-spacing:-.03em}
+.rows{margin-top:14px;border-top:1px solid var(--line)}
+.rows div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px}
+.rows span{color:var(--muted)}
+.rows b{font-weight:600}
+details{margin-top:12px;color:var(--muted);font-size:13px}
+details summary{cursor:pointer;color:var(--text);font-weight:600}
+.pin{position:sticky;bottom:0;margin:16px -16px 0;padding:12px 16px 16px;background:linear-gradient(transparent,var(--page) 28%)}
+.steps{display:flex;gap:6px;margin:12px 0}
+.steps i{height:3px;flex:1;border-radius:3px;background:var(--line2)}
+.steps i.on{background:var(--text)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.pair .box{height:88px;border-radius:12px;border:1px solid var(--line);background:var(--raised);padding:10px 12px}
+.pair .box b{display:block;margin-top:8px;font:700 20px var(--f-head)}
+.composer{margin:0 16px 12px;border:1px solid var(--line2);background:var(--card);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.device.laptop .composer{flex-direction:row;align-items:center}
+.composer input{height:40px;border-radius:10px;border:1px solid var(--line);background:var(--raised);padding:0 10px;font:600 14px var(--f-head);min-width:0}
+.composer .cta{width:auto;margin:0;padding:0 16px;height:40px}
+.livebar{margin:12px 0;padding:12px;border-radius:12px;background:var(--hold-soft);border:1px solid rgba(53,212,154,.35)}
+.livebar b{display:block;font:700 18px var(--f-head);color:var(--hold)}
+.notes{border-left:1px solid var(--line);background:#12141a;padding:22px 20px 48px;overflow:auto}
+.notes h2{margin:0 0 8px;font:700 20px/1.2 var(--f-head)}
+.kicker{font:700 11px/1 var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:18px 0 6px}
+.notes p{margin:0 0 8px;color:var(--muted)}
+.notes strong{color:var(--text);font-weight:600}
+.pill{display:inline-block;margin-bottom:8px;border:1px solid var(--line2);border-radius:999px;padding:4px 8px;font:700 11px var(--f-body);letter-spacing:.04em;color:var(--text)}
+@media(max-width:980px){
+  .studio{grid-template-columns:1fr}
+  .notes{border-left:0;border-top:1px solid var(--line)}
+  .device.phone{transform:scale(.86);transform-origin:top center;margin-bottom:-110px}
+}
+</style>
+</head>
+<body>
+<div class="studio">
+  <div class="stage">
+    <div class="bar">
+      <div class="seg" id="flowSeg"></div>
+      <div class="seg" id="optSeg"></div>
+      <div class="sp"></div>
+      <div class="seg" id="devSeg"></div>
+    </div>
+    <div class="bar" id="caseSeg"></div>
+    <div id="device"></div>
+  </div>
+  <aside class="notes" id="notes"></aside>
+</div>
+<script>
+const S = { flow:'connect', opt:'A', dev:'phone', cas:'ready', step:0 };
+
+const homeCards = (extra) => `
+  <div class="hm-top"><span class="logo"><i></i>Hold or Break</span><span class="sp"></span>${extra||''}</div>
+  <h1 class="hero">Launch week</h1>
+  <p class="sub">Bet whether today’s price stays inside the band.</p>
+  <div class="chips"><span class="on">All</span><span>Open</span><span>Settled</span></div>
+  <div class="grid">
+    ${card('PANGEA','Settled','3–4','held–broke')}
+    ${card('AXIS','Settled','4–3','held–broke')}
+    ${card('vAPI','Settled','5–2','held–broke')}
+  </div>`;
+
+function card(name, q, pc, foot){
+  return `<article class="mk"><div class="row"><b>${name}</b><span class="pc">${pc}</span></div><div class="q">${q}</div><div class="foot"><span>${foot}</span></div></article>`;
+}
+
+function sheet(inner){
+  return `<div class="scrim"></div><div class="sheet"><div class="grab"></div>${inner}</div>`;
+}
+
+const CONNECT = {
+  job:'Get this browser onto Unichain Sepolia so the next tap can sign. Signed-out visitors see it. It is a sheet, not a page. The markets stay the job of Home.',
+  who:'Signed out. After it works, the same person with $0 still needs test funds, which is the next button, not this one.',
+  post:'Nothing to post. The proof is the address pill, then the bet.',
+  options:{
+    A:{ name:'One wallet', rec:true, ref:'Uber’s payment sheet: one method, the name of the network, one button. Uniswap’s “last used” row.',
+      gain:'One choice. The chain is named before the wallet opens. Wrong network stays under the same button.',
+      lose:'Hides Coinbase and WalletConnect. Fine: the app only speaks to the injected wallet today.',
+      render: c => homeCards(c==='connected' ? pill('0x20c9…Bc57') : c==='wrongnet' ? `<button class="wallet warn">Switch network</button>` : `<button class="wallet">Connect</button>`)
+        + (c==='connected' ? '' : sheet(`
+          <h2>Connect</h2>
+          <p class="fact">Unichain Sepolia · chain 1301</p>
+          ${c==='nowallet' ? `<p class="err">No wallet in this browser. Install Rabby or MetaMask, then come back.</p><button class="quiet">How to install</button>` : `
+          <div class="wrow"><span class="mark">R</span><div><b>Rabby</b><span>${c==='pending'?'Waiting for approval…':'Last used in this browser'}</span></div></div>
+          <button class="cta" ${c==='pending'?'disabled':''}>${c==='pending'?'Connecting…':c==='wrongnet'?'Try again':'Continue'}</button>
+          ${c==='wrongnet'?'<p class="err">Your wallet couldn’t switch to Unichain Sepolia. Turn on testnets in its settings, then tap again.</p>':''}
+          <button class="quiet">I don’t have a wallet</button>`}`))
+        + (c==='refused' ? `<div class="toast">You cancelled it in your wallet.</div>` : '')
+    },
+    B:{ name:'Header only', rec:false, ref:'Robinhood’s account chip: the control is the account. No second surface.',
+      gain:'Zero extra taps once it works. The header pill is the whole design.',
+      lose:'No place to say the chain until something fails. First-time visitors get a raw browser prompt.',
+      render: c => {
+        const btn = c==='connected' ? pill('0x20c9…Bc57') : c==='wrongnet' ? `<button class="wallet warn">Unichain Sepolia</button>` : c==='pending' ? `<button class="wallet" disabled>Connecting…</button>` : `<button class="wallet">Connect</button>`;
+        return homeCards(btn) + (c==='nowallet'||c==='refused'||c==='wrongnet' ? `<div class="toast">${c==='nowallet'?'Install Rabby or MetaMask, then tap Connect again.':c==='refused'?'You cancelled it in your wallet.':'Couldn’t switch. Turn on testnets, then tap the pill.'}</div>` : '');
+      }
+    },
+    C:{ name:'Full screen', rec:false, ref:'Coinbase’s first-run screen: the whole phone is the sign-in.',
+      gain:'Impossible to miss. Room for one sentence about the testnet.',
+      lose:'Replaces the markets. Connect is not the page’s job. Killed on hierarchy, kept here so the cost is visible.',
+      render: c => `<div class="full"><div class="mid"><span class="logo"><i></i>Hold or Break</span><h2 style="margin:18px 0 0;font:700 32px/1.1 var(--f-head)">Connect a wallet</h2><p class="fact">Bets and liquidity sign on Unichain Sepolia. Watching needs nothing.</p></div>
+        ${c==='connected'?`<div class="livebar"><b>Connected</b><span>0x20c9…Bc57 · back to the markets</span></div>`:''}
+        <button class="cta" ${c==='pending'?'disabled':''}>${c==='nowallet'?'Install a wallet':c==='pending'?'Connecting…':c==='wrongnet'?'Try Unichain Sepolia again':c==='connected'?'See the markets':'Continue with Rabby'}</button>
+        ${c==='wrongnet'?'<p class="err">Your wallet couldn’t switch to Unichain Sepolia. Turn on testnets in its settings, then tap again.</p>':''}
+      </div>`
+    },
+    D:{ name:'Wallet list', rec:false, ref:'Polymarket’s modal: MetaMask, Rabby, Coinbase, WalletConnect as equals.',
+      gain:'Familiar. People who know their wallet icon find it.',
+      lose:'Four equal choices for one injected provider. Slower, and three of the buttons cannot work yet.',
+      render: c => homeCards(`<button class="wallet">${c==='connected'?'0x20c9…Bc57':'Connect'}</button>`) + (c==='connected'?'':sheet(`
+        <h2>Connect</h2><p class="fact">Pick a wallet</p>
+        <div class="list">${['MetaMask','Rabby','Coinbase','WalletConnect'].map(n=>`<button>${n}</button>`).join('')}</div>
+        ${c==='wrongnet'?'<p class="err">Your wallet couldn’t switch to Unichain Sepolia. Turn on testnets in its settings, then tap again.</p>':''}
+        ${c==='nowallet'?'<p class="err">No injected wallet. WalletConnect is not wired up.</p>':''}
+      `))
+    },
+    E:{ name:'The bet connects', rec:false, ref:'The button does the thing. A Robinhood buy ticket doesn’t ask you to “connect” in the header first.',
+      gain:'The tap they already wanted (Bet, Add liquidity, Launch) opens the wallet. No second button to learn.',
+      lose:'The header no longer offers connect. Someone who only wanted the faucet has to open a slip first.',
+      render: c => `
+        <div class="hm-top"><button class="back">Home</button><span class="sp"></span>${c==='connected'?pill('0x20c9…Bc57'):''}</div>
+        <div class="ticket">
+          <p class="fact">AXIS · Day 1 · bets open</p>
+          <h2>Hold or Break</h2>
+          <label class="f amt">Amount<span class="box">$50</span></label>
+          <button class="cta" ${c==='pending'?'disabled':''}>${c==='connected'?'Bet $50 on Hold':c==='pending'?'Connecting…':'Connect wallet to bet'}</button>
+          ${c==='nowallet'?'<p class="err">Install Rabby or MetaMask, then tap again.</p>':''}
+          ${c==='wrongnet'?'<p class="err">Your wallet couldn’t switch to Unichain Sepolia. Turn on testnets in its settings, then tap again.</p>':''}
+          ${c==='refused'?'<p class="err">You cancelled it in your wallet.</p>':''}
+        </div>`
+    }
+  }
+};
+
+const LAUNCH = {
+  job:'Name a coin and lock USDC into its pool so a 7-day Hold or Break week starts. The creator sees it. Home stays a list of markets. This page’s one number is the dollars they lock.',
+  who:'A connected wallet. At $0 the same button gets test funds first, then becomes Launch. Signed-out visitors get the connect sheet, then return here.',
+  post:'The new coin on Home is the screenshot. The success state is that card, not a paragraph.',
+  options:{
+    1:{ name:'Ticket', rec:true, ref:'Robinhood’s buy ticket: the amount is the hero, the review is rows on the same screen, one button at the thumb.',
+      gain:'One screen, one number, one button. Pair, range and the 10-minute testnet day sit behind Details.',
+      lose:'No picture upload, no story. A meme launcher may want those later. They are not how this pool starts.',
+      render: c => ticket(c, false)
+    },
+    2:{ name:'Three steps', rec:false, ref:'pump.fun’s wizard: name, then money, then confirm.',
+      gain:'Each step is obvious. Hard to submit a half-filled form.',
+      lose:'Two extra taps that only repeat the last choice. The confirm step shows the same rows the ticket already showed.',
+      render: c => {
+        const step = c==='empty'?0 : c==='ready'||c==='broke'||c==='wrongnet'?1 : 2;
+        const body = step===0 ? `<div class="fields"><label class="f">Name<input value="" placeholder="Name"></label><label class="f">Ticker<input value="" placeholder="FROG"></label></div><button class="cta">Next</button>`
+          : step===1 ? `<label class="f amt">You lock<span class="box">${c==='broke'?'$0':'$1,000'}</span></label>${c==='broke'?'<p class="fact">Test funds, then you can launch.</p>':''}<button class="cta">${c==='broke'?'Get test funds':'Next'}</button>${c==='wrongnet'?'<p class="err">Your wallet couldn’t switch to Unichain Sepolia. Turn on testnets in its settings, then tap again.</p>':''}`
+          : `<div class="rows"><div><span>Coin</span><b>FROG</b></div><div><span>You lock</span><b>$1,000</b></div><div><span>Week</span><b>7 days</b></div></div><button class="cta ${c==='live'?'hold':''}" ${c==='pending'?'disabled':''}>${c==='pending'?'Launching FROG…':c==='live'?'Open FROG':'Launch'}</button>`;
+        return `<div class="ticket"><button class="back">Home</button><div class="steps">${[0,1,2].map(i=>`<i class="${i<=step?'on':''}"></i>`).join('')}</div><h2>${['Name it','Lock USDC','Launch'][step]}</h2>${body}</div>`;
+      }
+    },
+    3:{ name:'On Home', rec:false, ref:'A tweet composer: the new thing is a slim row above the feed, and the feed stays put.',
+      gain:'You never leave the markets. Launching is one row tall.',
+      lose:'The amount cannot lead. It fights the cards for the first screen, and a receipt does not fit.',
+      render: c => `
+        <div class="hm-top"><span class="logo"><i></i>Hold or Break</span><span class="sp"></span>${pill('0x20c9…Bc57')}</div>
+        <form class="composer" onsubmit="return false">
+          <input value="${c==='empty'?'':'FROG'}" placeholder="Ticker" aria-label="Ticker">
+          <input value="${c==='empty'?'':c==='broke'?'0':'1000'}" placeholder="USDC" aria-label="USDC">
+          <button class="cta">${c==='broke'?'Get test funds':c==='pending'?'Launching…':c==='live'?'Open FROG':'Launch'}</button>
+        </form>
+        ${c==='wrongnet'?'<p class="err" style="padding:0 16px">Couldn’t switch to Unichain Sepolia. Turn on testnets, then tap Launch.</p>':''}
+        <div class="grid">${c==='live'?`<article class="mk new"><div class="row"><b>FROG</b><span class="pc h">Live</span></div><div class="q">Day 1 · you locked $1,000</div></article>`:''}
+        ${card('PANGEA','Settled','3–4','held–broke')}${card('AXIS','Settled','4–3','held–broke')}</div>`
+    },
+    4:{ name:'Two tokens', rec:false, ref:'Uniswap’s new-position card: both tokens, a price, a deposit on each side.',
+      gain:'Honest about what a pool holds. An LP who has done this before recognizes it.',
+      lose:'The creator decides a name and a dollar amount. Price, range and the token side are fixed by the hook. Showing them asks for a choice that does not exist.',
+      render: c => `
+        <div class="ticket"><button class="back">Home</button><h2>New position</h2>
+        <div class="pair"><div class="box"><span class="q">USDC</span><b>${c==='broke'?'$0':'$1,000'}</b></div><div class="box"><span class="q">FROG</span><b>${c==='empty'?'—':'1,000'}</b></div></div>
+        <div class="rows"><div><span>Start price</span><b>$1</b></div><div><span>Range</span><b>Full</b></div><div><span>Fee</span><b>0.30%</b></div></div>
+        <button class="cta">${c==='broke'?'Get test funds':c==='pending'?'Adding…':c==='live'?'Open FROG':'Add liquidity'}</button>
+        ${c==='wrongnet'?'<p class="err">Your wallet couldn’t switch to Unichain Sepolia. Turn on testnets in its settings, then tap again.</p>':''}
+        </div>`
+    },
+    5:{ name:'Card lands', rec:false, ref:'The confirm-success rule: the thing you tapped becomes the result. A Linear issue appears in the list you were looking at.',
+      gain:'The peak is the new market card, on Home, in the spot it will live. Best end of the flow.',
+      lose:'The form is a sheet over Home, so the amount is smaller than on the ticket. Use this ending on the ticket rather than this layout alone.',
+      render: c => {
+        if(c==='live') return `
+          <div class="hm-top"><span class="logo"><i></i>Hold or Break</span><span class="sp"></span>${pill('0x20c9…Bc57')}</div>
+          <div class="grid"><article class="mk new"><div class="row"><b>FROG</b><span class="pc h">Day 1</span></div><div class="q">You locked $1,000 · bets open</div><div class="foot"><span>Hold or Break</span><span>Open</span></div></article>
+          ${card('PANGEA','Settled','3–4','held–broke')}</div>`;
+        return homeCards(pill('0x20c9…Bc57')) + sheet(`
+          <h2>Launch a coin</h2>
+          <label class="f" style="margin-top:12px">Ticker<input value="${c==='empty'?'':'FROG'}" placeholder="FROG"></label>
+          <label class="f amt">You lock<span class="box">${c==='broke'?'$0':'$1,000'}</span></label>
+          <button class="cta" ${c==='pending'?'disabled':''}>${c==='broke'?'Get test funds':c==='pending'?'Launching FROG…':'Launch'}</button>
+          ${c==='wrongnet'?'<p class="err">Your wallet couldn’t switch to Unichain Sepolia. Turn on testnets in its settings, then tap again.</p>':''}
+        `);
+      }
+    }
+  }
+};
+
+function pill(addr){ return `<span class="wallet on"><span class="dot"></span>${addr}</span>`; }
+
+function ticket(c){
+  const live = c==='live';
+  const broke = c==='broke';
+  const pending = c==='pending';
+  const empty = c==='empty';
+  return `<div class="ticket">
+    <button class="back">Home</button>
+    <h2>${live?'FROG is live':'New coin'}</h2>
+    <p class="fact">${live?'The week started. Bets are open.':'A 7-day Hold or Break. You lock USDC. The pool starts at $1.'}</p>
+    ${live?`<div class="livebar"><b>Day 1 of 7</b><span>Your $1,000 is in the pool.</span></div>`:`
+    <div class="fields"><label class="f">Name<input value="${empty?'':'Frog'}" placeholder="Name"></label><label class="f">Ticker<input value="${empty?'':'FROG'}" placeholder="FROG"></label></div>
+    <label class="f amt">You lock<span class="box">${broke?'$0':'$1,000'}</span></label>
+    <div class="rows"><div><span>You get</span><b>${broke?'—':'the other side of the pool'}</b></div><div><span>On this testnet</span><b>a day is 10 min</b></div></div>
+    <details><summary>Details</summary><p>Full-range pool. Fee 0.30%. The hook starts the clock. Day 1’s band uses 2%. You can bet on it like any other launch.</p></details>`}
+    <div class="pin"><button class="cta ${live?'hold':''}" ${pending?'disabled':''}>${broke?'Get test funds':pending?'Launching FROG…':live?'Open FROG':'Launch'}</button>
+    ${c==='wrongnet'?'<p class="err">Your wallet couldn’t switch to Unichain Sepolia. Turn on testnets in its settings, then tap again.</p>':''}
+    ${c==='refused'?'<p class="err">You cancelled it in your wallet.</p>':''}
+    </div>
+  </div>`;
+}
+
+const FLOWS = { connect:CONNECT, launch:LAUNCH };
+const CASES = {
+  connect:[['ready','Injected'],['nowallet','No wallet'],['pending','Waiting'],['wrongnet','Wrong network'],['refused','Cancelled'],['connected','Connected']],
+  launch:[['empty','Empty'],['ready','Ready'],['broke','$0'],['wrongnet','Wrong network'],['pending','Launching'],['refused','Cancelled'],['live','Live']]
+};
+
+function seg(id, items, cur, fn){
+  document.getElementById(id).innerHTML = items.map(([v,l,rec])=>`<button aria-pressed="${v===cur}" data-v="${v}">${l}${rec?'<span class="rec">Pick</span>':''}</button>`).join('');
+  document.getElementById(id).onclick = e => { const b=e.target.closest('button'); if(!b) return; fn(b.dataset.v); };
+}
+
+function render(){
+  const flow = FLOWS[S.flow];
+  const opt = flow.options[S.opt];
+  seg('flowSeg', [['connect','Connect'],['launch','Launch a coin']], S.flow, v => { S.flow=v; S.opt=v==='connect'?'A':'1'; S.cas=v==='connect'?'ready':'ready'; render(); });
+  seg('optSeg', Object.entries(flow.options).map(([k,o])=>[k,o.name,o.rec]), S.opt, v => { S.opt=v; render(); });
+  seg('devSeg', [['phone','Phone'],['laptop','Laptop']], S.dev, v => { S.dev=v; render(); });
+  seg('caseSeg', CASES[S.flow], S.cas, v => { S.cas=v; render(); });
+  const device = document.getElementById('device');
+  device.className = 'device '+S.dev;
+  const hold = document.createElement('div');
+  hold.innerHTML = opt.render(S.cas);
+  const screen = document.createElement('div');
+  screen.className = 'screen';
+  const overlay = document.createElement('div');
+  [...hold.childNodes].forEach(node => {
+    if (node.nodeType===1 && node.matches('.sheet,.scrim,.toast')) overlay.append(node);
+    else screen.append(node);
+  });
+  device.replaceChildren(screen, overlay);
+  document.getElementById('notes').innerHTML = `
+    <div class="pill">${opt.rec?'Recommended':'Option'} · ${S.flow==='connect'?'Connect':'Launch'} ${S.opt}</div>
+    <h2>${opt.name}</h2>
+    <p class="kicker">Job</p><p>${flow.job}</p>
+    <p class="kicker">Who</p><p>${flow.who}</p>
+    <p class="kicker">What they could post</p><p>${flow.post}</p>
+    <p class="kicker">Taken from</p><p>${opt.ref}</p>
+    <p class="kicker">Gains</p><p>${opt.gain}</p>
+    <p class="kicker">Loses</p><p>${opt.lose}</p>
+    <p class="kicker">Colour</p><p>The screen is neutral. The one filled button is white. Green means the week is live, or Hold. Orange is only Break, so it is not used here. A wrong network is a sentence, not a red badge.</p>
+    <p class="kicker">Ask</p><p><strong>Pick one connect option and one launch option.</strong> The recommendation is Connect A and Launch 1, with Launch 5’s ending: the button becomes “Open FROG”, and Home shows the new card. Nothing in the app is built yet.</p>`;
+}
+render();
+</script>
+</body>
+</html>
